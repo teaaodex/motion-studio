@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 3,
+  "html": "<!doctype html><style>body{margin:0;font:20px system-ui;color:#242a3a;background:#f6f7fb;display:flex;height:100vh}nav{width:220px;background:#e7eaf4;padding:25px}main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px}h1{font-size:36px}textarea{width:90%;height:75px;border:1px solid #ccd1df;border-radius:16px;padding:18px;font:18px system-ui;resize:none}button{background:#5868dc;color:white;border:0;border-radius:10px;padding:12px 25px;margin-top:15px}</style><nav>✦ Workspace<hr><p>＋ New chat</p><p>Projects</p><p>Settings</p></nav><main><h1>How can I help you?</h1><textarea id=\"message\" placeholder=\"メッセージを入力...\"></textarea><button onclick=\"document.querySelector('h1').textContent='Message sent!'\">送信 ↑</button></main>",
+  "global": {
+    "duration": 6,
+    "camera": {
+      "keyframes": [
+        {
+          "t": 0,
+          "cam": {
+            "x": 0,
+            "y": 0,
+            "z": 1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "p": 1000
+          }
+        },
+        {
+          "t": 3,
+          "cam": {
+            "x": -220,
+            "y": -160,
+            "z": 2.4,
+            "rx": 0,
+            "ry": -15,
+            "rz": -5,
+            "p": 1000
+          }
+        },
+        {
+          "t": 6,
+          "cam": {
+            "x": 0,
+            "y": 0,
+            "z": 1,
+            "rx": 0,
+            "ry": 0,
+            "rz": 4,
+            "p": 1000
+          }
+        }
+      ],
+      "current": {
+        "x": -22.879999999999995,
+        "y": -16.639999999999997,
+        "z": 1.1456,
+        "rx": 0,
+        "ry": -1.5599999999999996,
+        "rz": -0.5199999999999999,
+        "p": 1000
+      },
+      "ease": "smooth"
+    },
+    "stage": {
+      "background": "rgb(52, 62, 96)"
+    },
+    "output": {
+      "width": 3840,
+      "height": 2160,
+      "fps": 60,
+      "ss": 2,
+      "format": "png"
+    }
+  },
+  "materials": [
+    {
+      "id": "material-001",
+      "selector": "#message",
+      "animations": [
+        {
+          "kind": "appearance",
+          "params": {
+            "opacity": 70,
+            "radius": 16,
+            "background": ""
+          },
+          "start": 0,
+          "duration": 6,
+          "easing": "linear",
+          "keyframes": [
+            {
+              "opacity": 0.7,
+              "borderRadius": "16px"
+            },
+            {
+              "opacity": 0.7,
+              "borderRadius": "16px"
+            }
+          ],
+          "order": 0
+        },
+        {
+          "kind": "transform",
+          "params": {
+            "x": 25,
+            "y": 0,
+            "z": 1,
+            "r": 0
+          },
+          "start": 0,
+          "duration": 6,
+          "easing": "linear",
+          "keyframes": [
+            {
+              "translate": "25px 0px",
+              "scale": "1",
+              "rotate": "0deg"
+            },
+            {
+              "translate": "25px 0px",
+              "scale": "1",
+              "rotate": "0deg"
+            }
+          ],
+          "order": 1
+        }
+      ],
+      "actions": [
+        {
+          "type": "type",
+          "text": "Hello",
+          "start": 0,
+          "duration": 1,
+          "order": 0
+        }
+      ]
+    }
+  ],
+  "sourceAnimations": []
+}
