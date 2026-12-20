@@ -53,7 +53,9 @@ def main():
             page.locator("#backToHub").click()
             expect(page.locator("#hub")).to_be_visible()
             page.reload()
-            page.locator("#cards button[title='japanese']").click()
+            expect(page.locator("#cards button[title='japanese']").first).to_be_visible()
+            assert page.evaluate("catalog.items.filter(x => x.type === 'project' && x.name === 'japanese').length") == 1
+            page.locator("#cards button[title='japanese']").first.click()
             expect(page.frame_locator("#frame").locator("#mount")).to_be_attached()
             assert page.evaluate("projectData().html") == dynamic
 
@@ -98,7 +100,8 @@ def main():
                 reopened.goto(target.as_uri())
                 expect(reopened.locator("#storageWarning")).to_contain_text("HTMLに内蔵された作品")
                 assert reopened.evaluate("portableMode && temp")
-                expect(reopened.locator("#cards button[title='japanese']")).to_be_visible()
+                assert reopened.evaluate("catalog.items.filter(x => x.type === 'project' && x.name === 'japanese').length") == 1
+                expect(reopened.locator("#cards button[title='japanese']").first).to_be_visible()
                 assert reopened.evaluate("Array.from(memory.values()).some(v=>v?.html?.includes('data-motion-studio-json'))")
                 reopened.close()
             browser.close()
