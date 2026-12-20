@@ -1,12 +1,22 @@
-import argparse,json,math,os,shutil,subprocess
+import argparse,json,math,os,shutil,subprocess,sys
+from fractions import Fraction
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from PIL import Image
 from io import BytesIO
 
+def exact_rate(value):
+ f=Fraction(str(value))
+ f={Fraction("23.976"):Fraction(24000,1001),Fraction("29.97"):Fraction(30000,1001),Fraction("59.94"):Fraction(60000,1001)}.get(f,f)
+ if f<=0:raise ValueError("FPS must be positive")
+ return f
+
+def frame_count(start,end,fps):
+ return math.ceil((Fraction(str(end))-Fraction(str(start)))*exact_rate(fps))
+
 def main():
  p=argparse.ArgumentParser(description='HTML Motion Studio HQ: offline lossless rendering')
- p.add_argument('project',type=Path); p.add_argument('--out',type=Path,default=Path('frames')); p.add_argument('--width',type=int); p.add_argument('--height',type=int); p.add_argument('--fps',type=float); p.add_argument('--ss',type=float); p.add_argument('--format',choices=['png','ffv1','prores','mp4']); p.add_argument('--chromium'); p.add_argument('--transparent',action='store_true'); p.add_argument('--start',type=float); p.add_argument('--end',type=float); p.add_argument('--frame',type=int); p.add_argument('--bitrate'); a=p.parse_args()
+ p.add_argument('project',type=Path); p.add_argument('--out',type=Path,default=Path('frames')); p.add_argument('--width',type=int); p.add_argument('--height',type=int); p.add_argument('--fps',type=exact_rate); p.add_argument('--ss',type=float); p.add_argument('--format',choices=['png','ffv1','prores','mp4']); p.add_argument('--chromium'); p.add_argument('--transparent',action='store_true'); p.add_argument('--start',type=Fraction); p.add_argument('--end',type=Fraction); p.add_argument('--frame',type=int); p.add_argument('--bitrate'); a=p.parse_args()
  d=json.loads(a.project.read_text(encoding='utf-8'))
  out=d.get('output') or d.get('global',{}).get('output') or {}
  st=d.get('studio',{}); settings=st.get('render',{})
@@ -18,24 +28,23 @@ def main():
   if settings.get('range')=='range':a.start,a.end=settings['from'],settings['to']
  if a.frame is not None:a.format='png'
  a.bitrate=a.bitrate or str(settings.get('bitrate',16))+'M'
- rates={23.976:'24000/1001',29.97:'30000/1001',59.94:'60000/1001'}
- rate=rates.get(a.fps,str(a.fps))
- if a.fps in rates:a.fps=int(rate.split('/')[0])/1001
+ a.fps=exact_rate(a.fps); rate=str(a.fps)
  if a.format=='mp4' and (a.width%2 or a.height%2):p.error('MP4 needs even dimensions')
  if min(a.width,a.height,a.fps)<1 or not 1<=a.ss<=4: p.error('Invalid resolution, fps or supersampling')
  if d.get('schemaVersion')==3:
   g=d['global']; m=d.get('materials',[]); flat=[dict(t,selector=x['selector']) for x in m for t in x.get('animations',[])]
   if all('order' in t for t in flat):flat.sort(key=lambda t:t['order'])
   d=dict(html=d['html'],duration=g['duration'],keys=g.get('camera',{}).get('keyframes',[]),cam=g.get('camera',{}).get('current',{}),ease=g.get('camera',{}).get('ease','smooth'),bg=g.get('stage',{}).get('background'),tracks=flat,actions=sorted([dict(t,selector=x['selector']) for x in m for t in x.get('actions',[])],key=lambda t:(t['start'],t.get('order',0))))
- duration=float(d['duration'])
- a.transparent=a.transparent or d.get('bg')=='transparent'
- start=0 if a.start is None else a.start
- end=duration if a.end is None else a.end
+ duration=Fraction(str(d['duration']))
+ a.transparent=a.transparent or d.get('bg')=='transparent' or out.get('alpha') is True
+ start=Fraction(0) if a.start is None else Fraction(str(a.start))
+ end=duration if a.end is None else Fraction(str(a.end))
+ if a.transparent and a.format=='mp4':p.error('MP4 does not support transparency; use PNG, FFV1 or ProRes')
  if not 0<=start<end<=duration:p.error('Invalid time range')
  if a.frame is not None:
   if not 0<=a.frame<=math.ceil(duration*a.fps):p.error('Frame out of bounds')
   start=min(duration,a.frame/a.fps)
- n=1 if a.frame is not None else math.ceil((end-start)*a.fps-1e-9); a.out.mkdir(parents=True,exist_ok=True)
+ n=1 if a.frame is not None else frame_count(start,end,a.fps); a.out.mkdir(parents=True,exist_ok=True)
  if any(a.out.glob('frame_*.png')): p.error('Output folder already contains frames; choose an empty folder')
  keys=sorted(d.get('keys',[]),key=lambda k:k['t']); defaults=dict(x=0,y=0,z=1,rx=0,ry=0,rz=0,p=1000)
  def camera(t):
@@ -52,13 +61,14 @@ def main():
  with sync_playwright() as pw:
   exe=a.chromium or shutil.which('chromium') or shutil.which('chromium-browser'); browser=pw.chromium.launch(executable_path=exe)
   # Fixed logical viewport; output density is independent of editor size.
-  webw=int(st.get('webW',960)); webh=int(st.get('webH',540)); vw=webw+140; vh=max(1,round(vw*a.height/a.width)); scale=a.width/vw*a.ss
+  legacy_w,legacy_h={'desktop':(960,540),'phone':(390,844),'tablet':(768,1024)}.get(out.get('screen'),(960,540)); webw=int(st.get('webW',legacy_w)); webh=int(st.get('webH',legacy_h)); vw=webw+140; vh=max(1,round(vw*a.height/a.width)); scale=a.width/vw*a.ss
   context=browser.new_context(viewport={'width':vw,'height':vh},device_scale_factor=scale,offline=True)
-  page=context.new_page(); page.set_content('''<style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}iframe{position:absolute;width:960px;height:540px;border:0;border-radius:12px;background:white;transform-origin:center}</style><div id="stage"><iframe sandbox="allow-same-origin"></iframe></div>''')
-  page.locator('iframe').evaluate('''(el,[html,w,h,filter])=>new Promise(resolve=>{el.onload=()=>resolve(true);el.style.width=w+'px';el.style.height=h+'px';el.style.filter=filter;el.srcdoc=html})''',[d['html'],webw,webh,st.get('finish','none')]); page.evaluate('''async()=>{let doc=document.querySelector('iframe').contentDocument;await doc.fonts.ready;await Promise.all([...doc.images].map(i=>i.decode().catch(()=>{})));}''')
+  page=context.new_page(); failures=set(); page.on('requestfailed',lambda r: failures.add(r.resource_type) if r.resource_type in ('image','font','stylesheet') else None); page.set_content('''<style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}iframe{position:absolute;width:960px;height:540px;border:0;border-radius:12px;background:white;transform-origin:center}</style><div id="stage"><iframe sandbox="allow-same-origin"></iframe></div>''')
+  page.locator('iframe').evaluate('''(el,[html,w,h,filter])=>new Promise(resolve=>{el.onload=()=>resolve(true);el.style.width=w+'px';el.style.height=h+'px';el.style.filter=filter;el.srcdoc=html})''',[d['html'],webw,webh,st.get('finish','none')]); missing=page.evaluate('''async()=>{let doc=document.querySelector('iframe').contentDocument;await doc.fonts.ready;await Promise.all([...doc.images].map(i=>i.decode().catch(()=>{})));return {images:[...doc.images].filter(i=>!i.naturalWidth).length,fonts:[...doc.fonts].filter(f=>f.status==='error').length};}''');
+  if missing['images'] or missing['fonts'] or failures: print(f'Warning: missing resources in offline render: {missing}, failed types: {sorted(failures)}. Embed assets before final export.',file=sys.stderr)
   page.evaluate('''bg=>document.querySelector('#stage').style.background=bg''','transparent' if a.transparent else d.get('bg') or '#343e60')
   for i in range(n):
-   now=start+i/a.fps; c=camera(now); page.evaluate('''({c,t,tracks,actions})=>{let s=document.querySelector('#stage'),f=document.querySelector('iframe'),b=Math.min(s.clientWidth/(f.offsetWidth+140),s.clientHeight/(f.offsetHeight+110));s.style.perspective=(c.p*b)+'px';f.style.transform=`translate(${c.x*b}px,${c.y*b}px) scale(${b*c.z}) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg)`;function applyMotion(doc,tracks,t){for(const a of doc.getAnimations()){if(a.id==='motion-studio-track')a.cancel();else{a.pause();a.currentTime=t*1000}}for(const tr of tracks){if(tr.off)continue;let nodes=doc.querySelectorAll(tr.selector);for(const node of nodes){let a=node.animate(tr.keyframes,{duration:(tr.full||tr.duration)*1000,fill:'both',easing:tr.easing||'linear'});a.id='motion-studio-track';a.pause();a.currentTime=((tr.offset||0)+Math.max(0,Math.min(tr.duration,t-(tr.start||0))))*1000;}}}applyMotion(f.contentDocument,tracks,t);const targets=new Map();for(const a of actions){if(a.off)continue;for(const node of f.contentDocument.querySelectorAll(a.selector)){if(!node.matches('textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel]'))continue;if(!targets.has(node))targets.set(node,node.defaultValue);if(t>=a.start){let chars=Array.from(a.text);targets.set(node,chars.slice(0,Math.floor(chars.length*Math.min(1,(t-a.start)/a.duration)+1e-8)).join(''))}}}for(const [node,value] of targets)node.value=value;}''',{'c':c,'t':now,'tracks':d.get('tracks',[]),'actions':d.get('actions',[])})
+   now=float(start+i/a.fps); c=camera(now); page.evaluate('''({c,t,tracks,actions})=>{let s=document.querySelector('#stage'),f=document.querySelector('iframe'),b=Math.min(s.clientWidth/(f.offsetWidth+140),s.clientHeight/(f.offsetHeight+110));s.style.perspective=(c.p*b)+'px';f.style.transform=`translate(${c.x*b}px,${c.y*b}px) scale(${b*c.z}) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg)`;function applyMotion(doc,tracks,t){for(const a of doc.getAnimations()){if(a.id==='motion-studio-track')a.cancel();else{a.pause();a.currentTime=t*1000}}for(const tr of tracks){if(tr.off)continue;let nodes=doc.querySelectorAll(tr.selector);for(const node of nodes){let a=node.animate(tr.keyframes,{duration:(tr.full||tr.duration)*1000,fill:'both',easing:tr.easing||'linear'});a.id='motion-studio-track';a.pause();a.currentTime=((tr.offset||0)+Math.max(0,Math.min(tr.duration,t-(tr.start||0))))*1000;}}}applyMotion(f.contentDocument,tracks,t);const targets=new Map();for(const a of actions){if(a.off)continue;for(const node of f.contentDocument.querySelectorAll(a.selector)){if(!node.matches('textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel]'))continue;if(!targets.has(node))targets.set(node,node.defaultValue);if(t>=a.start){let chars=Array.from(a.text);targets.set(node,chars.slice(0,Math.floor(chars.length*Math.min(1,(t-a.start)/a.duration)+1e-8)).join(''))}}}for(const [node,value] of targets)node.value=value;}''',{'c':c,'t':now,'tracks':d.get('tracks',[]),'actions':d.get('actions',[])})
    raw=page.screenshot(omit_background=a.transparent,scale='device'); im=Image.open(BytesIO(raw)); im=im.resize((a.width,a.height),Image.Resampling.LANCZOS); im.save(a.out/f'frame_{i:06d}.png'); print(f'\r{i+1}/{n}',end='',flush=True)
   browser.close()
  print()

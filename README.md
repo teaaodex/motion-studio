@@ -5,3 +5,16 @@ HTMLの画面から、カメラ移動や文字入力を含むプロモーショ�
 [エディターを開く](https://teamumisancodex.github.io/motion-studio/) ・ [使い方](README.txt) ・ [AI編集仕様](AI_FORMAT.md)
 
 作品はブラウザー内に保存します。高画質の映像はPCで render.py を使って生成できます。
+
+## v1.1.0
+
+v1.0.2から継続開発した統合版です。v0.12.0の作品・バックアップ・素材版を現行形式で取り込めます。詳細は README.txt と AI_FORMAT.md。
+
+配布物はこのリポジトリの同じコミットから生成してください。
+
+```sh
+python build_release.py --out dist
+python -m unittest test_render.py
+```
+
+GitHub Pagesの配信元は引き続き main のルートです。

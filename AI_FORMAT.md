@@ -1,4 +1,4 @@
-# Motion Studio v1.0 — AI編集仕様
+# Motion Studio v1.1 — AI編集仕様
 
 ## 保存形式
 通常のプロジェクト保存は従来の Schema v2（後方互換）です。「ヘッダー → AI / JSON → 階層型 v3 に変換 → JSONを書き出す」で v3 を保存できます。編集画面と v1.0 の render.py は両形式を読み込みます。旧版は v3 と新規 actions を処理できません。
@@ -58,3 +58,7 @@ output の width と height は独立した整数です。fps は1〜240で、23
 AIへの指示例
 
 「識別情報と時間範囲を維持し、対象のカメラだけを変更してください。0秒は元の構図、1.5秒で入力欄にズームし、3秒まで保持します。現在の画面サイズを使い、MotionPatch/1 の完全なJSONだけを返してください。」
+
+## v1.1 旧形式の互換性
+完全な旧作品JSONの output.screen（desktop / phone / tablet）、output.alpha を studio.webW / webH と bg に変換します。明示された width / height を優先します。正式な部分編集形式は MotionPatch/1 のままです。
+旧 MotionStudioPatch/version 1 は、旧DBまたは旧バックアップから移行した作品の元ID、revision、base と現在の作品の編集内容を検証できる場合にのみ受け付けます。元の scope（element は material に対応）と範囲を選び、JSONを貼り付けて差分確認します。旧 range の OUT はすべての開始時刻を含みます。適用後は現行形式を再出力してください。基準版の一致が確認できない場合は新しい部分JSONを出力してください。旧パッチの書き出しは変換済みの完全な作品JSONになります。

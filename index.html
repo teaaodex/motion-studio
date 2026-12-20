@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html data-theme="dark" lang="ja"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/><meta content="#101218" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><link href="manifest.webmanifest" rel="manifest"/><title>Motion Studio v1.0.2</title><style>:root{color-scheme:dark;--bg:#101217;--panel:#191c23;--surface:#232832;--border:#383e49;--text:#f3f5f9;--muted:#a4aebe;--accent:#79a9ff;--ink:#10213c;--stage:#11141b;--danger:#ff918a;--selected:#293e60;--gap:12px;--edge:24px;--left:226px;--right:282px;--preview-h:440px;--ease:cubic-bezier(.22,1,.36,1);--motion:320ms;--r-panel:22px;--r-card:15px;--r-control:10px}
+<html data-theme="dark" lang="ja"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/><meta content="#101218" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><link href="manifest.webmanifest" rel="manifest"/><title>Motion Studio v1.1.0</title><style>:root{color-scheme:dark;--bg:#101217;--panel:#191c23;--surface:#232832;--border:#383e49;--text:#f3f5f9;--muted:#a4aebe;--accent:#79a9ff;--ink:#10213c;--stage:#11141b;--danger:#ff918a;--selected:#293e60;--gap:12px;--edge:24px;--left:226px;--right:282px;--preview-h:440px;--ease:cubic-bezier(.22,1,.36,1);--motion:320ms;--r-panel:22px;--r-card:15px;--r-control:10px}
 html[data-theme=light]{color-scheme:light;--bg:#f5f6f8;--panel:#fff;--surface:#edf0f5;--border:#cfd5df;--text:#202630;--muted:#586475;--accent:#285dbd;--ink:#fff;--stage:#e7ebf1;--danger:#ad3739;--selected:#e0eafe}
 *{box-sizing:border-box}html{min-height:100%;overflow-x:clip}body{margin:0;color:var(--text);background:var(--bg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;letter-spacing:.005em}button,input,select,textarea{font:inherit;color:inherit;min-width:0}button,input,select,textarea{border:1px solid var(--border);border-radius:var(--r-control);background:var(--surface);padding:9px 12px;min-height:38px}button{cursor:pointer;font-weight:600;display:inline-flex;justify-content:center;align-items:center;gap:7px;transition:background-color .16s,border-color .16s,color .16s,scale .12s;touch-action:manipulation}button:hover{border-color:var(--accent)}button:active:not(:disabled){scale:.98}button:disabled{opacity:.38;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button[aria-pressed=true],.primary{background:var(--accent);color:var(--ink);border-color:var(--accent)}[hidden]{display:none!important}.ico{width:18px;height:18px;flex:none;display:block}.icon-action{width:40px;height:40px;padding:0;flex:none}.app{width:min(1760px,100%);margin:auto;padding:max(16px,env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));display:grid;gap:var(--gap);min-width:0}.panel{border:1px solid var(--border);border-radius:var(--r-panel);background:var(--panel);padding:16px;min-width:0;box-shadow:none;backdrop-filter:none}.mast{display:grid;gap:0;padding:14px 17px}.mast-top{display:flex;align-items:center;gap:14px;min-width:0}.brand{display:flex;align-items:center;gap:11px;min-width:0;flex:1}.logo{width:43px;height:43px;display:grid;place-items:center;background:var(--accent);color:var(--ink);border-radius:13px;flex:none}.logo .ico{width:27px;height:27px;stroke-width:1.9}.brand b{font-size:20px;letter-spacing:-.04em;white-space:nowrap;line-height:1.2}.eyebrow{font-size:10px;color:var(--muted);letter-spacing:.1em;margin-top:3px}.project-summary{min-width:0;flex:1;text-align:right;margin-right:4px}.project-summary strong,.project-summary small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-summary strong{font-size:13px;font-weight:600}.mast-fold{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows 340ms var(--ease),opacity 180ms ease}.mast-fold-inner{min-height:0;overflow:hidden}.mast-fold .controls{padding-top:13px;margin-top:13px;border-top:1px solid var(--border)}.header-collapsed .mast-fold{grid-template-rows:0fr;opacity:0}.header-collapsed #headerToggle .ico{rotate:180deg}#headerToggle .ico{transition:rotate 340ms var(--ease)}.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.mast .controls #record{margin-left:auto}.toolbar,.mobile-nav{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:0;padding:5px;--count:4;--active:0;background:var(--panel);border-radius:17px}.glider{position:absolute;z-index:-1;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/var(--count));border-radius:12px;background:var(--accent);transform:translateX(calc(var(--active)*100%));transition:transform 300ms var(--ease);pointer-events:none}.toolbar button,.mobile-nav button{background:transparent!important;border-color:transparent!important;color:var(--muted);white-space:nowrap;min-height:46px;padding:6px;transition:color .18s;scale:1!important}.toolbar button[aria-pressed=true],.mobile-nav button[aria-pressed=true]{color:var(--ink)}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;min-width:0}.sectionhead strong{font-size:15px;font-weight:650;letter-spacing:-.015em}.muted,small,#status{color:var(--muted);font-size:12px}small{line-height:1.55}.workspace-window{min-width:0}.workspace{--lw:min(var(--left),28vw);--rw:min(var(--right),30vw);--lg:12px;--rg:12px;display:grid;grid-template-columns:var(--lw) var(--lg) minmax(0,1fr) var(--rg) var(--rw);align-items:start;min-width:0;transition:grid-template-columns var(--motion) var(--ease)}.workspace.no-left{--lw:0px;--lg:0px}.workspace.no-right{--rw:0px;--rg:0px}.workspace.resizing{transition:none}.workspace #dompanel{grid-column:1}.workspace .center{grid-column:3}.workspace #campanel{grid-column:5}.workspace aside{position:relative;min-width:0;transition:opacity 220ms ease,padding 200ms var(--ease);overflow:hidden}.workspace.no-left #dompanel,.workspace.no-right #campanel{opacity:0;pointer-events:none;padding:0;border-color:transparent}.workspace.no-left #dompanel>*,.workspace.no-right #campanel>*{visibility:hidden}.side-content{max-height:calc(var(--preview-h) + 130px);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}.side-resizer{position:absolute;top:15%;height:70%;width:12px;touch-action:none;cursor:col-resize;display:grid;place-items:center;border-radius:4px}.side-resizer.left{right:0}.side-resizer.right{left:0}.side-resizer:after{content:'';height:42px;width:3px;background:var(--border);border-radius:3px}.side-resizer:hover:after,.side-resizer:active:after{background:var(--accent)}.center{min-width:0;display:grid;gap:10px}.preview-shell{height:var(--preview-h);min-height:140px;display:grid;place-items:center;background:var(--stage);border:1px solid var(--border);border-radius:var(--r-card);overflow:hidden}.preview-panel .sectionhead{margin-bottom:9px}.preview-panel small{display:block;margin-top:10px}#stage{position:relative;width:min(100%,calc(var(--preview-h)*16/9));aspect-ratio:16/9;overflow:hidden;display:grid;place-items:center;background:#343e60;perspective:1000px}#scene{position:absolute;width:960px;height:540px;transform-origin:center;border-radius:12px;overflow:hidden;background:white}iframe{width:100%;height:100%;border:0}#stage.camera iframe{pointer-events:none}#stage.camera{cursor:grab;touch-action:none}#stage.camera:active{cursor:grabbing}.transport{display:grid;gap:6px}.transport-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.transport-label{font-weight:600;font-size:13px}.transport-row>.tag{text-align:right}.transport-buttons{display:flex;align-items:center;gap:8px}.transport-buttons .icon-action{background:transparent}.transport #play{min-width:76px}.transport-times{display:flex;justify-content:space-between;align-items:center}.grip{height:24px;min-height:24px;width:100%;padding:0;background:transparent;border:0;cursor:ns-resize;touch-action:none;display:grid;place-items:center}.grip:after{content:'';width:46px;height:4px;background:var(--muted);border-radius:4px;transition:width .16s,background-color .16s}.grip:hover:after{background:var(--accent);width:58px}.field{display:grid;gap:5px;margin:10px 0}.field>label,label{color:var(--muted);font-size:12px;display:block}input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;min-height:32px;padding:0;background:transparent;border:0;touch-action:pan-y;cursor:pointer;--progress:0%}input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(to right,var(--accent) 0 var(--progress),var(--border) var(--progress) 100%)}input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--text);border:1px solid var(--muted);margin-top:-6px}input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:var(--border)}input[type=range]::-moz-range-progress{height:4px;background:var(--accent)}input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--text);border:1px solid var(--muted)}input[type=number]{width:90px;font-variant-numeric:tabular-nums}input[type=color]{width:52px;height:40px;padding:4px}input[type=checkbox]{accent-color:var(--accent)}.setting-card{border:1px solid var(--border);border-radius:var(--r-card);padding:11px;background:var(--stage);margin:0 0 10px;min-width:0}.setting-card h3,.setting-card summary{font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:5px;font-weight:650;margin:0 0 9px;cursor:default}.setting-card h3 small,.setting-card summary small{font-size:10px;font-weight:500;color:var(--muted)}.setting-card summary{cursor:pointer;list-style:none;margin-bottom:0}.setting-card summary::-webkit-details-marker{display:none}.setting-card summary:before{content:'›';font-size:18px;line-height:1;color:var(--accent);transition:rotate .22s var(--ease)}.setting-card[open] summary:before{rotate:90deg}.setting-card[open] summary{margin-bottom:8px}.property+.property{margin-top:7px}.property-head{display:flex;gap:5px;align-items:center;justify-content:space-between}.property-head label{white-space:nowrap}.number-field{display:flex;align-items:center;gap:3px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding-right:6px;min-width:0}.number-field input{width:70px;min-height:30px;font-size:13px;text-align:right;border:0;background:transparent;padding:4px 2px 4px 6px;appearance:textfield;-moz-appearance:textfield}.number-field input::-webkit-inner-spin-button,.number-field input::-webkit-outer-spin-button{appearance:none;margin:0}.number-field span{font-size:10px;color:var(--muted)}.full{width:100%}.section{border-top:1px solid var(--border);padding-top:12px;margin-top:14px}.section h3{margin:0 0 8px;font-size:13px}#elements button{display:block;width:100%;text-align:left;margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:500}#elements button.selected{border-color:var(--accent);background:var(--selected);color:var(--text)}#selected{overflow-wrap:anywhere;max-width:100%}.timeline-scroll{overflow-x:auto;min-width:0;touch-action:pan-x pan-y;border:1px solid var(--border);border-radius:var(--r-card);background:var(--stage)}.timeline-inner{min-width:520px;display:grid;grid-template-columns:110px minmax(0,1fr);padding:10px 22px 10px 10px;align-items:center;gap:7px}.lane-name{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:sticky;left:0;background:var(--stage);z-index:4;padding:7px 4px}.ruler{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}#track,.lane{height:44px;position:relative;background:var(--surface);border:1px solid var(--border);border-radius:7px}#track{background-color:var(--selected);cursor:crosshair}#track button{position:absolute;top:5px;transform:translateX(-50%);padding:0;min-height:32px;width:32px;border-color:transparent;color:var(--accent);background:var(--stage);z-index:2;border-radius:7px}#track button.at-playhead{background:var(--accent);color:var(--ink);border-color:var(--accent)}#track button .ico{width:16px;height:16px}#cursor,.lane-cursor{position:absolute;top:0;height:100%;width:2px;background:var(--danger);pointer-events:none;z-index:3}.lane{height:37px}.clip{position:absolute;top:5px;height:25px;background:#b6a5ff;color:#25203a;border:1px solid #8878c4;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;padding:3px 7px;min-width:3px;cursor:pointer}.timeline-controls{justify-content:space-between;margin-bottom:13px}.timeline-controls label{display:flex;gap:6px;align-items:center}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.theme-choice{display:flex;gap:6px;flex-wrap:wrap}.theme-choice button{flex:1}.json-area{width:100%;height:clamp(220px,43vh,500px);resize:vertical;font:13px/1.6 ui-monospace,monospace;background:var(--stage);margin:10px 0}.jsondiff{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border);padding:12px;border-radius:10px;background:var(--stage);font:12px/1.5 ui-monospace,monospace}.settings-panel select{max-width:100%}.mobile-nav{display:none;--count:3;--active:1}.export-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.export-grid select{width:100%}.foot{font-size:11px;color:var(--muted);padding:0 2px}.tag{font:11px ui-monospace,monospace;color:var(--muted);font-variant-numeric:tabular-nums}.mini{font-size:12px;padding:7px 10px}.mini .ico{width:15px;height:15px}#notice{color:var(--muted);min-height:18px}html[data-motion=off] *{transition:none!important;scroll-behavior:auto!important;animation:none!important}
 @media(max-width:1100px){:root{--left:190px;--right:230px;--preview-h:350px}.workspace{--lw:min(var(--left),25vw);--rw:min(var(--right),27vw)}.panel{padding:13px}.brand b{font-size:18px}.number-field input{width:57px}}
@@ -285,7 +285,7 @@ html[data-motion=on] #sheet[open],html[data-motion=on] .deck{animation:var(--ent
 #sheetBody #motionControls[disabled]{opacity:.55}
 #motionControls{border:0;padding:0;min-width:0;margin:0}
 </style></head><body><main id="hub" class="app">
-<header class="panel mast"><div class="mast-top"><div class="brand"><div class="logo"></div><div><b>Motion Studio</b><div class="eyebrow">HTML MOTION DESIGN · 1.0.2</div></div></div><small id="capacity"></small><button id="soft">ソフト設定</button></div></header>
+<header class="panel mast"><div class="mast-top"><div class="brand"><div class="logo"></div><div><b>Motion Studio</b><div class="eyebrow">HTML MOTION DESIGN · 1.1.0</div></div></div><small id="capacity"></small><button id="soft">ソフト設定</button></div></header>
 <section class="panel space"><div class="row"><nav id="places" class="row"></nav><span class="push"></span><button id="importer">読み込み</button><button class="primary" id="newItem">＋ 新規作成</button></div>
 <div id="recoveries" class="row"></div><div id="storageWarning" hidden></div>
 <div class="row" id="crumbs"></div>
@@ -295,7 +295,7 @@ html[data-motion=on] #sheet[open],html[data-motion=on] .deck{animation:var(--ent
 <dialog id="sheet"><div class="sheetTop row"><strong id="sheetTitle"></strong><span class="push"></span><button id="dismiss" aria-label="閉じる">✕</button></div><div id="sheetBody"></div><div class="row" id="sheetFoot"></div></dialog>
 <div id="parking" hidden></div><div id="toast" role="status" hidden></div><div id="guide" hidden></div>
 <div hidden class="app" id="app">
-<header class="panel mast"><div class="mast-top"><div class="brand"><div aria-hidden="true" class="logo"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M4 19V5l8 7 8-7v14M8 19v-5m8 0v5"></path></svg></div><div><b>Motion Studio</b><div class="eyebrow">HTML MOTION DESIGN · 1.0.2</div></div></div><div class="project-summary"><strong id="projectTitle">チャット UI</strong><small id="projectMeta">960 × 540 · 6.00 s</small></div><button class="icon-action" title="外観・操作設定" aria-label="外観・操作設定" aria-controls="themePanel" aria-expanded="false" id="themeOpen"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"></path><circle cx="12" cy="12" r="7"></circle></svg></button><button aria-controls="mastFold" aria-expanded="true" aria-label="ヘッダーを折りたたむ" class="icon-action" id="headerToggle" title="ヘッダーを折りたたむ"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></button></div><div class="mast-fold" id="mastFold"><div class="mast-fold-inner"><div class="controls"><button id="load"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg><span>HTMLを開く</span></button><input accept=".html,.htm" hidden="" id="file" type="file"/><button id="save"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"></path></svg><span>JSON保存</span></button><button id="restore"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 7h7l2 2h9v11H3zM3 7V4h7l2 3h7v2"></path></svg><span>読み込む</span></button><input accept=".json" hidden="" id="project" type="file"/><button id="projectSettings" aria-expanded="false" aria-controls="headerTools" data-mode="stage"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><rect height="18" rx="3" width="18" x="3" y="3"></rect><path d="M3 9h18M9 9v12"></path></svg><span>プロジェクト設定</span></button><button aria-expanded="false" aria-controls="headerTools" data-mode="json" id="ai"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M8 3H6v6l-3 3 3 3v6h2m8-18h2v6l3 3-3 3v6h-2"></path></svg><span>AI / JSON</span></button><button class="primary" id="record" aria-expanded="false" aria-controls="headerTools" data-mode="project"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7"></path></svg><span>書き出し</span></button></div></div></div></header>
+<header class="panel mast"><div class="mast-top"><div class="brand"><div aria-hidden="true" class="logo"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M4 19V5l8 7 8-7v14M8 19v-5m8 0v5"></path></svg></div><div><b>Motion Studio</b><div class="eyebrow">HTML MOTION DESIGN · 1.1.0</div></div></div><div class="project-summary"><strong id="projectTitle">チャット UI</strong><small id="projectMeta">960 × 540 · 6.00 s</small></div><button class="icon-action" title="外観・操作設定" aria-label="外観・操作設定" aria-controls="themePanel" aria-expanded="false" id="themeOpen"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"></path><circle cx="12" cy="12" r="7"></circle></svg></button><button aria-controls="mastFold" aria-expanded="true" aria-label="ヘッダーを折りたたむ" class="icon-action" id="headerToggle" title="ヘッダーを折りたたむ"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg></button></div><div class="mast-fold" id="mastFold"><div class="mast-fold-inner"><div class="controls"><button id="load"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg><span>HTMLを開く</span></button><input accept=".html,.htm" hidden="" id="file" type="file"/><button id="save"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"></path></svg><span>JSON保存</span></button><button id="restore"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M3 7h7l2 2h9v11H3zM3 7V4h7l2 3h7v2"></path></svg><span>読み込む</span></button><input accept=".json" hidden="" id="project" type="file"/><button id="projectSettings" aria-expanded="false" aria-controls="headerTools" data-mode="stage"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><rect height="18" rx="3" width="18" x="3" y="3"></rect><path d="M3 9h18M9 9v12"></path></svg><span>プロジェクト設定</span></button><button aria-expanded="false" aria-controls="headerTools" data-mode="json" id="ai"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M8 3H6v6l-3 3 3 3v6h2m8-18h2v6l3 3-3 3v6h-2"></path></svg><span>AI / JSON</span></button><button class="primary" id="record" aria-expanded="false" aria-controls="headerTools" data-mode="project"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7"></path></svg><span>書き出し</span></button></div></div></div></header>
 <section class="panel" id="headerTools" aria-labelledby="toolTitle" hidden>
 <div class="sectionhead"><strong id="toolTitle"></strong><button class="mini" id="closeTools">閉じる</button></div><section class="global-fields" hidden="" id="stageFields"><div class="field"><label for="bg">映像の背景色</label><input id="bg" type="color" value="#343e60"/></div><small>ソフトのテーマとは独立した設定です。</small><div class="field"><label for="heightSize">プレビュー高さ</label><input id="heightSize" max="700" min="160" step="10" type="range"/></div><small>解像度は「書き出し」で設定できます。</small><p class="muted">映像は16:9固定です。プレビュー高さは編集画面だけに適用されます。</p><details class="setting-card desktop-only"><summary>パネルサイズ</summary><div class="field"><label for="sideWidth">右パネル幅（PC）</label><input id="sideWidth" max="380" min="190" step="10" type="range"/></div><div class="field"><label for="leftWidth">左パネル幅（PC）</label><input id="leftWidth" max="320" min="160" step="10" type="range"/></div></details></section><section class="global-fields" hidden="" id="exportPanel"><div class="sectionhead"><strong>高画質レンダリング</strong></div><p class="muted">PCのrender.pyで画面録画を使わずフレーム単位で生成します。スマートフォンでは編集とJSON保存まで利用できます。</p><div class="export-grid"><label class="field">長さ <input id="duration" max="120" min="1" step="1" type="number" value="6"/> 秒</label><div class="field"><label>解像度</label><select id="res"><option value="1920">FHD</option><option selected="" value="3840">4K</option><option value="7680">8K</option></select></div><div class="field"><label>fps</label><select id="fps"><option>30</option><option selected="">60</option><option>120</option></select></div><div class="field"><label>スーパーサンプリング</label><select id="ss"><option>1</option><option selected="">2</option><option>3</option><option>4</option></select></div><div class="field"><label>書き出し形式</label><select id="fmt"><option value="png">PNG連番（可逆）</option><option value="ffv1">FFV1（可逆）</option><option value="prores">ProRes 4444</option></select></div></div><pre class="jsondiff" id="cmd"></pre><button class="mini" id="copyCommand"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><rect height="14" rx="2" width="14" x="7" y="7"></rect><path d="M17 7V3H3v14h4"></path></svg><span>コマンドをコピー</span></button><button class="primary" id="saveExport"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="M5 3h12l4 4v14H3V3zM7 3v6h10V3M7 21v-8h10v8"></path></svg><span>レンダリング用JSON保存</span></button></section><section class="global-fields" hidden="" id="aidlg"><div class="sectionhead"><strong>AI / JSON ワークスペース</strong><span class="tag">Schema v2 / v3</span></div><p class="muted">編集データをAIに渡し、修正後のJSONを貼り付けて差分確認できます。</p><div class="controls"><button id="refreshjson">現在のデータ</button><button id="capture">CSSアニメーション抽出</button><button id="example">要素アニメ例</button><button id="makeV3">階層型 v3 に変換</button></div><textarea aria-label="プロジェクトJSON" class="json-area" id="jsonedit" spellcheck="false"></textarea><div class="controls"><button class="primary" id="applyjson">検証・差分確認</button><button id="exportjson">JSONを書き出す</button></div><div class="section" hidden="" id="review"><strong>変更内容</strong><pre class="jsondiff" id="diffText"></pre><div class="controls"><button class="primary" id="confirmJson">変更を適用</button><button id="cancelJson">キャンセル</button></div></div></section></section>
 <section class="panel settings-panel" hidden="" id="themePanel"><div class="sectionhead"><strong>外観・操作設定</strong><button class="mini" id="themeClose"><svg aria-hidden="true" class="ico" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg><span>閉じる</span></button></div><div class="settings-grid"><div><label>画面テーマ</label><div class="theme-choice" id="themeChoices"><button data-theme-choice="dark">ダーク</button><button data-theme-choice="light">ライト</button><button data-theme-choice="system">自動</button></div></div><div><label for="edgeSize">外周の余白 <span id="edgeValue"></span></label><input id="edgeSize" max="44" min="20" step="2" type="range"/></div><div><label><input checked="" id="motionToggle" style="min-height:0;accent-color:var(--accent)" type="checkbox"/> エディターのUIアニメーション</label><small>テーマ設定は端末内に保存。素材の色には影響しません。</small></div></div></section>
@@ -955,9 +955,9 @@ function applyPrefs() {
   let root = document.documentElement;
   let theme = prefs.theme === "system" ? (system.matches ? "dark" : "light") : prefs.theme;
   root.dataset.theme = theme;
-  prefs.motion = motionAllowed();
-  root.dataset.motion = prefs.motion ? "on" : "off";
-  if (!prefs.motion) {
+  const enabled = motionAllowed();
+  root.dataset.motion = enabled ? "on" : "off";
+  if (!enabled) {
     for (const id of ["app","hub","projectAccordionTransition"]) {
       const target = $(id);
       if (!target) continue;
@@ -975,7 +975,7 @@ function applyPrefs() {
   }
   $("edgeSize").value = prefs.edge;
   $("edgeValue").textContent = prefs.edge + " px";
-  $("motionToggle").checked = prefs.motion;
+  $("motionToggle").checked = enabled;
   $("heightSize").value = parseInt(getComputedStyle(root).getPropertyValue("--preview-h"));
   $("leftWidth").value = parseInt(getComputedStyle(root).getPropertyValue("--left"));
   $("sideWidth").value = parseInt(getComputedStyle(root).getPropertyValue("--right"));
@@ -1000,6 +1000,7 @@ $("edgeSize").oninput = (e) => {
 };
 $("motionToggle").onchange = (e) => {
   prefs.motion = e.target.checked;
+  prefs.motionMode = prefs.motion ? "on" : "off";
   applyPrefs();
 };
 $("themeOpen").onclick = () => {
@@ -1013,6 +1014,7 @@ $("themeClose").onclick = () => {
   $("themeOpen").setAttribute("aria-expanded", "false");
 };
 system.addEventListener("change", applyPrefs);
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => { if (prefs.motionMode === "auto") { applyPrefs(); document.documentElement.style.setProperty("--motion", motionAllowed() ? 320 / (prefs.speed || 1) + "ms" : "0ms"); } });
 mobile.addEventListener("change", () => {
   applyPrefs();
   syncMobileHeight();
@@ -1021,7 +1023,7 @@ mobile.addEventListener("change", () => {
 applyPrefs();
 let uiMode = null;
 function motionAllowed() {
-  return prefs.motion !== false;
+  return prefs.motionMode === "auto" ? !matchMedia("(prefers-reduced-motion: reduce)").matches : prefs.motionMode === "off" ? false : prefs.motionMode === "on" ? true : prefs.motion !== false;
 }
 function setPage(page) {
   if (!["dom", "preview", "cam"].includes(page)) return;
@@ -1501,14 +1503,25 @@ function backgroundHex(v) {
 
 // v0.7: material-specific controls and independent global workspace.
 var localMode = "transform";
+function normalizeLegacyOutput(p) {
+  if (!p || typeof p !== "object") return p;
+  const o = p.output;
+  if (!o || !["screen","alpha","size","ratio","customWidth","customHeight"].some(k => Object.hasOwn(o,k))) return p;
+  const d = {desktop:[960,540],phone:[390,844],tablet:[768,1024]}[o.screen];
+  const studio = {...p.studio};
+  if (d) { studio.webW ??= d[0]; studio.webH ??= d[1]; }
+  const {screen,alpha,size,ratio,customWidth,customHeight,...output} = o;
+  if (ratio === "custom") { output.width ??= customWidth; output.height ??= customHeight; }
+  return {...p,studio,output,bg:alpha === true ? "transparent" : p.bg};
+}
 function normalizeProject(p) {
-  if (p?.schemaVersion !== 3) return p;
+  if (p?.schemaVersion !== 3) return normalizeLegacyOutput(p);
   const g = p.global || {},
     m = p.materials || [];
   if (!Array.isArray(m)) throw Error("materials は配列です");
   const flat = m.flatMap((x) => (x.animations || []).map((a) => ({ ...a, selector: x.selector })));
   const ordered = flat.every((a) => Number.isFinite(a.order)) ? flat.sort((a, b) => a.order - b.order) : flat;
-  return {
+  return normalizeLegacyOutput({
     schemaVersion: 2,
     studio: p.studio,
     html: p.html,
@@ -1524,7 +1537,7 @@ function normalizeProject(p) {
       .sort((a, b) => a.start - b.start || (a.order ?? 0) - (b.order ?? 0))
       .map(({ order, ...a }) => a),
     sourceAnimations: p.sourceAnimations || [],
-  };
+  });
 }
 function toV3(p) {
   p = normalizeProject(p);
@@ -2367,6 +2380,7 @@ updateProjectSummary = () => {
     canvas.width + " × " + canvas.height + " · " + canvas.fps + " fps · " + duration() + " s";
 };
 function verify(p) {
+  p = normalizeProject(p);
   validate(p);
   const o = { ...standard, ...p.output },
     e = p.studio || {};
@@ -2947,6 +2961,7 @@ function uploadMenu() {
   filePick(".html,.htm,.json", async (f) => {
     let text = await f.text();
     const p = /\.json$/i.test(f.name) ? JSON.parse(text) : fresh(text);
+    if (["MotionStudioBackup","MotionStudio/1"].includes(p.format)) { if(active) throw Error("一覧へ戻ってから全体バックアップを復元してください"); return restorePreview(p); }
     await createProject(p, p.studio?.name || f.name.replace(/\.[^.]*$/, ""), place === "project" ? folder : "");
   });
 }
@@ -3410,7 +3425,7 @@ function settings(newOne = false) {
         row(
           number("webw", "幅 CSS px", e.webW || 960),
           number("webh", "高さ CSS px", e.webH || 540),
-          '<button id="phone">スマホ幅</button><button id="pc">PC幅</button>',
+          '<button id="phone">スマホ幅</button><button id="tablet">タブレット幅</button><button id="pc">PC幅</button>',
         ) +
           "<small>映像比率だけを変えるとページの配置を維持します。表示領域を変えるとHTMLが再配置されます。</small>",
       ) +
@@ -3505,6 +3520,7 @@ function settings(newOne = false) {
   };
   for (const [id, w, h] of [
     ["phone", 390, 844],
+    ["tablet", 768, 1024],
     ["pc", 960, 540],
   ])
     $(id).onclick = () => {
@@ -3529,9 +3545,8 @@ function software(reset = false) {
     "ソフト設定",
     block(
       "アニメーション",
-      `<label class="motion-setting">ソフト内のアニメーション<span id="motionState" aria-hidden="true"></span><input type="checkbox" role="switch" id="uiMotion" ${u.motion !== false ? "checked" : ""}></label>
-       <small>OSの設定に関わらず、このスイッチで画面の動きを切り替えます。作品の再生や書き出しには影響しません。</small>
-       <fieldset id="motionControls">` +
+      select("uiMotion", "ソフト内のアニメーション", {auto:"自動（OS連動）",on:"オン",off:"オフ"}, u.motionMode || (u.motion !== false ? "on" : "off")) +
+       '<small>作品の再生や書き出しには影響しません。</small><fieldset id="motionControls">' +
         row(
           select(
             "uiTransition",
@@ -3597,11 +3612,12 @@ function software(reset = false) {
         right: num("uiRight", 190, 380),
         height: val("uiPreset") === "auto" ? null : num("uiHeight", 160, 700),
         light: $("uiLight").checked,
-        motion: $("uiMotion").checked,
+        motion: val("uiMotion") !== "off",
+        motionMode: val("uiMotion"),
         collapsed: $("uiFold").checked,
         entry: val("uiTransition"),
         mode: val("uimode"),
-        speed: $("uiMotion").checked ? num("uiSpeed", 0.2, 3) : u.speed || 1,
+        speed: val("uiMotion") !== "off" ? num("uiSpeed", 0.2, 3) : u.speed || 1,
         skip: num("uiSkip", 0.1, 60),
         large: num("uiLarge", 0.1, 10000),
         search: val("searchMode"),
@@ -3611,8 +3627,7 @@ function software(reset = false) {
     },
   );
   function syncMotionSwitch() {
-    const enabled = $("uiMotion").checked;
-    $("motionState").textContent = enabled ? "オン" : "オフ";
+    const enabled = val("uiMotion") !== "off";
     $("motionControls").disabled = !enabled;
   }
   $("uiMotion").onchange = syncMotionSwitch;
@@ -3669,7 +3684,7 @@ function applyUI() {
   for (const id of ["left", "right"]) toggleSide(id, prefs[id + "Visible"] !== false);
   root.setProperty("--entry", prefs.entry && prefs.entry !== "accordion" ? prefs.entry : "popin");
   root.setProperty("--speed", 180 / (prefs.speed || 1) + "ms");
-  root.setProperty("--motion", prefs.motion ? 320 / (prefs.speed || 1) + "ms" : "0ms");
+  root.setProperty("--motion", motionAllowed() ? 320 / (prefs.speed || 1) + "ms" : "0ms");
   let controls = q(".transport-buttons");
   controls.replaceChildren();
   (prefs.buttons || ["start", "minus", "plus", "end"]).forEach((id, i) => {
@@ -3894,8 +3909,13 @@ async function assignAssets(ids) {
 function safeStyle(s) {
   return s.replace(/<\/style/gi, "<\\/style");
 }
-async function useAssets(ids, start = t, gap = 0) {
+async function useAssets(ids, start = t, gap = 0, imageMode = "new") {
   if (!ids.length) throw Error("素材を選択してください");
+  const targetSelector = selectedSelector;
+  if (imageMode !== "new") {
+    if (!targetSelector || ids.length !== 1 || getItem(ids[0])?.kind !== "画像")
+      throw Error("既存要素への適用は対象要素と画像1件を選択してください");
+  }
   let p = copy(projectData()),
     doc = new DOMParser().parseFromString(p.html, "text/html"),
     replace = false;
@@ -3922,6 +3942,19 @@ async function useAssets(ids, start = t, gap = 0) {
       doc.head.append(node);
       replace = true;
     } else if (kind === "画像") {
+      if (imageMode !== "new") {
+        node = doc.querySelector(targetSelector);
+        if (!node) throw Error("対象要素が見つかりません");
+        if (!/^data:image\//i.test(data)) throw Error("画像データが不正です");
+        if (imageMode === "replace" && node.tagName !== "IMG" && node.tagName.toLowerCase() !== "image")
+          throw Error("画像置き換えはIMGまたはSVG imageを選択してください。その他の要素は背景を選択してください。");
+        if (imageMode === "replace") {
+          if (node.tagName === "IMG") { node.removeAttribute("srcset"); node.src = data; }
+          else { node.setAttribute("href", data); node.removeAttributeNS("http://www.w3.org/1999/xlink","href"); }
+        } else if (imageMode === "background") node.style.backgroundImage = 'url("' + data.replace(/["\\]/g,"\\$&") + '")';
+        else throw Error("配置方法が不正です");
+        replace = true;
+      } else {
       node = doc.createElement("img");
       node.src = data;
       node.id = "ms-" + uid();
@@ -3936,6 +3969,7 @@ async function useAssets(ids, start = t, gap = 0) {
         keyframes: [{ opacity: 0 }, { opacity: 1 }],
       });
       start += gap;
+      }
     } else if (kind === "カメラ") {
       p.keys = copy(data.keys);
       p.cam = copy(data.cam);
@@ -3957,6 +3991,7 @@ async function useAssets(ids, start = t, gap = 0) {
   let at = t;
   loadProject(p);
   seek(at);
+  if (imageMode !== "new" && targetSelector) { frame.addEventListener("load",()=>{try{selectBySelector(targetSelector);}catch{}},{once:true}); }
   checkpoint();
   return true;
 }
@@ -3965,9 +4000,10 @@ function library(only = false) {
     "素材ライブラリ",
     row('<input id="assetFilter" placeholder="素材を検索">', check("onlyProject", "この作品のみ", only)) +
       row(number("placeStart", "配置位置（秒）", t), number("placeGap", "間隔（秒）", 0.5)) +
+      select("imageMode","画像の配置方法",{new:"新規要素",replace:"選択画像を置き換え",background:"選択要素の背景"},"new") +
       '<div id="assetList"></div><div id="placement" class="block"></div>',
     "選択順に配置",
-    () => useAssets(ids, num("placeStart", 0, duration()), num("placeGap", 0, 120)),
+    () => useAssets(ids, num("placeStart", 0, duration()), num("placeGap", 0, 120), val("imageMode")),
   );
   let ids = [];
   function show() {
@@ -4089,6 +4125,7 @@ function backupMenu() {
   $("backupButtons").append(
     btn("全体を書き出す", async () => saveJSON(await backup(), "motion-studio-backup.json"), "primary"),
     btn("検証・復元", () => filePick(".json", async (f) => restorePreview(JSON.parse(await f.text())))),
+    btn("旧版の内部保存を取り込む", () => migrateLegacy(true)),
   );
   $("assetButtons").append(
     btn("全素材を書き出す", exportLibrary),
@@ -4106,6 +4143,8 @@ async function backup() {
   return { format: "MotionStudio/1", at: Date.now(), records, prefs, local };
 }
 async function restorePreview(b) {
+  if (active) throw Error("一覧へ戻ってから復元してください");
+  if (b?.format === "MotionStudioBackup") b = convertLegacyBackup(b);
   if (
     !b.prefs ||
     typeof b.prefs !== "object" ||
@@ -4136,9 +4175,16 @@ async function restorePreview(b) {
             .map((x) => x.name)
             .join("、"),
         ),
-    ) + check("confirmRestore", "現在の全作品と設定を置き換えます。ほかのタブは閉じました。", false),
-    "退避して復元",
+    ) + select("restoreMode","復元方法",{add:"追加復元（既存作品を保持）",full:"完全復元（既存作品を置換）"},"add") +
+       check("restorePrefs","バックアップのソフト設定も適用",false) +
+       check("confirmRestore", "完全復元時：現在の作品の退避を確認し、ほかのタブを閉じました。", false),
+    "復元",
     async () => {
+      if (val("restoreMode") === "add") {
+        await appendBackup(b);
+        if ($("restorePrefs").checked) { prefs = {...prefs,...safeMigratedPrefs(b.prefs)}; applyUI(); }
+        navigateHome("project"); toast("追加復元が完了しました"); return;
+      }
       if (!$("confirmRestore").checked) throw Error("確認欄をチェックしてください");
       const prev = await backup();
       saveJSON(prev, "motion-before-restore.json");
@@ -4160,7 +4206,7 @@ async function restorePreview(b) {
       } catch {
         log("作業位置の復元失敗");
       }
-      prefs = { ...prefs, ...b.prefs };
+      if ($("restorePrefs").checked) { prefs = { ...prefs, ...safeMigratedPrefs(b.prefs) }; }
       applyUI();
       navigateHome("project");
     },
@@ -4479,6 +4525,7 @@ function mergeAI() {
   let x = JSON.parse($("jsonedit").value),
     p = copy(aiBase),
     base = aiFields;
+  if (x.format === "MotionStudioPatch") return mergeLegacyPatch(p,x,base);
   if (!base) {
     if (x.format === "MotionPatch/1") throw Error("対応する範囲を選び直してください");
     let y = normalizeProject(x);
@@ -4505,6 +4552,8 @@ function mergeAI() {
       let queue = [...x[k]];
       p[k] = p[k].flatMap((a) => (inside(a) ? queue.splice(0, 1) : [a])).concat(queue);
     }
+  p.keys.sort((a,b)=>a.t-b.t);
+  if (new Set(p.keys.map(k=>k.t)).size!==p.keys.length) throw Error("キー時刻が重複しています");
   return verify(p);
 }
 function aiDialog() {
@@ -4552,7 +4601,8 @@ function aiDialog() {
   $("exportjson").onclick = () => {
     try {
       mergeAI();
-      saveJSON(JSON.parse($("jsonedit").value), "motion-ai.json");
+      const raw = JSON.parse($("jsonedit").value);
+      saveJSON(raw.format === "MotionStudioPatch" ? mergeAI() : raw, raw.format === "MotionStudioPatch" ? "motion-project-converted.json" : "motion-ai.json");
     } catch (e) {
       fail(e);
     }
@@ -4624,9 +4674,12 @@ function exportDialog() {
   );
   bodyBox.append($("exportPanel"));
   $("exportPanel").hidden = false;
-  let missing = [...frame.contentDocument.images].filter((i) => !i.naturalWidth || /^https?:/.test(i.src));
-  $("missing").textContent = missing.length
-    ? "外部画像・未読込画像 " + missing.length + "件。オフライン用に埋め込んでください。"
+  const content = frame.contentDocument;
+  let missing = [...(content?.images || [])].filter(i=>!i.naturalWidth||!/^data:|^blob:/i.test(i.currentSrc||i.src));
+  const fonts = [...(content?.fonts || [])].filter(f=>f.status==="error");
+  const external = [...(content?.querySelectorAll('link[rel="stylesheet"]') || [])].filter(n=>!/^data:/i.test(n.href));
+  $("missing").textContent = missing.length || fonts.length || external.length
+    ? "外部・未読込画像 " + missing.length + "件、フォントエラー " + fonts.length + "件、外部CSS " + external.length + "件。オフライン用に埋め込んでください。"
     : "高画質版はPCで下のコマンドを実行してください。";
   $("outMode").onchange = () => {
     fmt.disabled = val("outMode") === "frame";
@@ -4808,6 +4861,175 @@ addEventListener("unhandledrejection", (e) => {
   state("操作エラー", true);
   fail(e.reason);
 });
+// v1.1.0 compatibility: conversion and additive imports never write the legacy DB.
+function hashJSON(value) {
+  let h = 2166136261, str = JSON.stringify(value);
+  for (let i=0; i<str.length; i++) h = Math.imul(h ^ str.charCodeAt(i),16777619);
+  return h >>> 0;
+}
+function sortedValue(value) {
+  if (Array.isArray(value)) return value.map(sortedValue);
+  if (value && typeof value==="object") return Object.fromEntries(Object.keys(value).sort().map(k=>[k,sortedValue(value[k])]));
+  return value;
+}
+function legacyFingerprint(p) {
+  const v=normalizeProject(copy(p)), st=v.studio||{};
+  return hashJSON(sortedValue({html:v.html,duration:v.duration,keys:v.keys,cam:v.keys?.length ? null : (v.cam||{}),ease:v.ease||"smooth",
+    bg:v.bg==="transparent"?"transparent":backgroundHex(v.bg),
+    tracks:v.tracks||[],actions:v.actions||[],sourceAnimations:v.sourceAnimations||[],
+    output:{...standard,...v.output},webW:st.webW||960,webH:st.webH||540,finish:st.finish||"none"}));
+}
+function safeMigratedPrefs(input) {
+  const p=input||{}, out={};
+  if (["dark","light","system"].includes(p.theme)) out.theme=p.theme;
+  if (typeof p.motion==="boolean") {out.motion=p.motion;out.motionMode=p.motion?"on":"off";}
+  if (["auto","on","off"].includes(p.motionMode)) out.motionMode=p.motionMode;
+  for (const [k,min,max] of [["edge",20,44],["left",160,320],["right",190,380],["height",160,700],["speed",.2,3],["skip",.1,60],["large",.1,10000]])
+    if (Number.isFinite(p[k])) out[k]=Math.max(min,Math.min(max,p[k]));
+    else if (p[k]===null&&["left","right","height"].includes(k)) out[k]=null;
+  for (const k of ["leftVisible","rightVisible","light","collapsed"]) if(typeof p[k]==="boolean")out[k]=p[k];
+  if(["accordion","popin","appear","none"].includes(p.entry))out.entry=p.entry;
+  if(Object.hasOwn(modeNames,p.mode))out.mode=p.mode;
+  if(["auto","always","off"].includes(p.search))out.search=p.search;
+  if(Array.isArray(p.buttons)&&p.buttons.length===4&&p.buttons.every(k=>Object.hasOwn(commands,k)))out.buttons=p.buttons.slice();
+  return out;
+}
+function convertLegacyBackup(b) {
+  if (b?.format!=="MotionStudioBackup"||b.version!==1||!Array.isArray(b.data?.items)||hashJSON(b.data)!==b.check)
+    throw Error("旧バックアップの形式またはチェックサムが不正です");
+  const rows=b.data.items, by=new Map(rows.map(x=>[x.id,x]));
+  if(by.size!==rows.length)throw Error("旧バックアップのIDが重複しています");
+  const ids=new Map(rows.map(x=>[x.id,uid()])), items=[], tags=[], labels=new Map(), records=Object.create(null);
+  const types={html:"HTML",css:"CSS",image:"画像",font:"フォント",camera:"カメラ",motion:"演出",json:"JSON"};
+  const tagIds=x=>[...new Set(String(x.label||"").split(/[,、]/).map(t=>t.trim()).filter(Boolean))].map(name=>{
+    if(!labels.has(name)){const id=uid();labels.set(name,id);tags.push({id,name,color:"#79a9ff"});} return labels.get(name);
+  });
+  for(const x of rows){
+    if(!x||typeof x.id!=="string"||!x.id||typeof x.name!=="string"||!["work","folder","asset"].includes(x.kind)||!Array.isArray(x.points))throw Error("旧項目の形式が不正です");
+    let parent=x.parent||"", cursor=x, seen=new Set();
+    while(cursor.parent){if(seen.has(cursor.id))throw Error("旧フォルダーが循環しています");seen.add(cursor.id);cursor=by.get(cursor.parent);if(cursor?.kind!=="folder")throw Error("旧フォルダーの参照が不正です");}
+    const item={...entry(x.name,x.kind==="work"?"project":x.kind,x.kind==="asset"?"":(ids.get(parent)||"")),id:ids.get(x.id),
+      created:Number(x.created)||Date.now(),updated:Number(x.updated)||Date.now(),used:Number(x.opened)||0,tags:tagIds(x),fav:!!x.fav};
+    if(x.trash)item.trash=Number(x.trash)||Date.now();
+    if(x.kind==="folder"){item.space="project";items.push(item);continue;}
+    if(x.kind==="work"){
+      const raw=copy(x.doc), p=verify(normalizeProject(raw));
+      p.studio={...p.studio,name:x.name,refs:[]};p.output={...standard,...p.output};
+      Object.assign(item,preview(p),{lastSnap:Date.now(),legacy:{id:x.id,revision:x.rev||0,base:hashJSON(x.doc),fingerprint:legacyFingerprint(p)}});
+      records["doc:"+item.id]=p;
+      records["hist:"+item.id]=x.points.map(a=>({id:uid(),at:Number(a.date)||Date.now(),reason:String(a.label||"旧版履歴"),p:verify(normalizeProject(copy(a.doc))),pinned:!!a.manual}));
+      const old=x.session||{};
+      records["pos:"+item.id]={t:Number(old.time)||0,selector:old.selector||"",tab:old.tab,page:old.page};
+      items.push(item);continue;
+    }
+    if(!Array.isArray(x.versions)||!x.versions.length)throw Error("旧素材に版がありません");
+    let previous=null;
+    for(let i=x.versions.length-1;i>=0;i--){
+      const v=x.versions[i],kind=types[v.type];
+      if(!kind||!Object.hasOwn(v,"data")||kind!==types[x.versions[0].type])throw Error("旧素材の版形式が不正です");
+      const data=kind==="JSON"?verify(normalizeProject(copy(v.data))):copy(v.data);
+      if(["HTML","CSS","画像","フォント"].includes(kind)&&typeof data!=="string")throw Error("旧素材のデータが不正です");
+      if(kind==="画像"&&!/^data:image\//i.test(data))throw Error("旧画像の形式が不正です");
+      if(kind==="カメラ"&&(!Array.isArray(data?.keys)||!Number.isFinite(data.duration)))throw Error("旧カメラ素材の形式が不正です");
+      if(kind==="演出"&&!Array.isArray(data))throw Error("旧演出素材の形式が不正です");
+      const id=i===0?item.id:uid(), asset={...item,id,name:i===0?item.name:item.name+" · v"+(x.versions.length-i),kind,previous,bytes:bytes(data),updated:Number(v.date)||item.updated};
+      items.push(asset);records["asset:"+id]={kind,data};previous=id;
+    }
+  }
+  records.catalog={rev:0,migrated:true,items,tags};
+  validateRecords(records);
+  return {format:"MotionStudio/1",at:Date.now(),records,prefs:safeMigratedPrefs(b.data.settings),local:{}};
+}
+async function appendBackup(b, migrationKey=null) {
+  const src=b.records, sourceItems=validateRecords(src), mapping=new Map(sourceItems.map(x=>[x.id,uid()]));
+  const tagMap=new Map(src.catalog.tags.map(x=>[x.id,uid()]));
+  const projectRoot=entry("復元 "+date(b.at||Date.now()),"folder",""); projectRoot.space="project";
+  const assetRoot=entry(projectRoot.name,"folder","");assetRoot.space="asset";
+  const remapProject=raw=>{
+    const p=verify(normalizeProject(copy(raw)));
+    p.studio={...p.studio,refs:(p.studio?.refs||[]).map(id=>mapping.get(id)).filter(Boolean)};
+    return p;
+  };
+  let local=[];
+  await commit((m,c)=>{
+    if(migrationKey&&m.legacyImports?.includes(migrationKey))return;
+    if(sourceItems.some(a=>(a.space||a.type)==="project"))m.items.push(projectRoot);
+    if(sourceItems.some(a=>(a.space||a.type)==="asset"))m.items.push(assetRoot);
+    for(const t of src.catalog.tags)m.tags.push({...t,id:tagMap.get(t.id)});
+    for(const a of sourceItems){
+      const id=mapping.get(a.id), space=a.space||a.type;
+      const item={...copy(a),id,parent:mapping.get(a.parent)||(space==="asset"?assetRoot.id:projectRoot.id),tags:a.tags.map(t=>tagMap.get(t)).filter(Boolean)};
+      if(a.type==="asset"){item.previous=mapping.get(a.previous)||null; const data=copy(src["asset:"+a.id]);if(data.kind==="JSON")data.data=remapProject(data.data);c["asset:"+id]=data;}
+      if(a.type==="project"){
+        const p=remapProject(src["doc:"+a.id]);c["doc:"+id]=p;Object.assign(item,preview(p));
+        if(src["hist:"+a.id])c["hist:"+id]=src["hist:"+a.id].map(h=>({...h,id:uid(),p:remapProject(h.p)}));
+        if(src["pos:"+a.id])c["pos:"+id]=copy(src["pos:"+a.id]);
+        if(src["thumb:"+a.id])c["thumb:"+id]=src["thumb:"+a.id];
+        for(const k of ["pos","draft"]){
+          const value=b.local?.["studio-"+k+"-"+a.id];if(typeof value!=="string")continue;
+          try{const v=JSON.parse(value);if(k==="draft")v.p=remapProject(v.p);local.push(["studio-"+k+"-"+id,JSON.stringify(v)]);}catch{}
+        }
+      }
+      m.items.push(item);
+    }
+    if(migrationKey)m.legacyImports=[...(m.legacyImports||[]),migrationKey];
+  });
+  for(const [k,v] of local)try{localStorage.setItem(k,v);}catch{log("復元時の作業位置保存失敗");}
+}
+async function legacyRows() {
+  if(indexedDB.databases){ const list=await indexedDB.databases(); if(!list.some(d=>d.name==="HTMLMotionStudio"))return []; }
+  return await new Promise((resolve,reject)=>{
+    let absent=false, request=indexedDB.open("HTMLMotionStudio");
+    request.onupgradeneeded=()=>{absent=true;request.transaction.abort();};
+    request.onerror=()=>absent?resolve([]):reject(request.error);
+    request.onsuccess=()=>{const source=request.result;
+      if(!source.objectStoreNames.contains("items")){source.close();resolve([]);return;}
+      const tx=source.transaction("items","readonly"), read=tx.objectStore("items").getAll();
+      tx.oncomplete=()=>{source.close();resolve(read.result.filter(a=>a.kind!=="meta"));};
+      tx.onabort=()=>{source.close();reject(tx.error);};
+    };
+  });
+}
+async function migrateLegacy(manual=false) {
+  if(active||temp) {if(manual)throw Error("内部保存を利用できるホームで実行してください");return;}
+  const rows=await deadline(legacyRows(),6000,"旧版の保存領域を開けません");
+  const rawRows=rows.slice();
+  // Rescue drafts from the legacy editor are independent recovered works, not overwrites.
+  for(const key of Object.keys(localStorage).filter(k=>k.startsWith("motion-rescue-"))){
+    try{const a=JSON.parse(localStorage.getItem(key));if(!a?.doc||rows.some(x=>x.id===a.id&&hashJSON(x.doc)===hashJSON(a.doc)))continue;
+      rawRows.push({id:"rescue-"+key,name:String(a.name||"作品")+"（旧版の復旧候補）",kind:"work",doc:a.doc,points:[],parent:"",created:a.date,updated:a.date,session:{}});
+    }catch{}
+  }
+  if(!rawRows.length){if(manual)toast("同じ保存領域に旧版データがありません");return;}
+  const data={items:rawRows,settings:{}}, key="legacy-v012-"+hashJSON(rawRows);
+  if(catalog.legacyImports?.includes(key)){if(manual)toast("この旧データは取り込み済みです");return;}
+  // One automatic import only; subsequent changes in an old editor require explicit review.
+  if(!manual&&catalog.legacyImports?.length)return;
+  const b=convertLegacyBackup({format:"MotionStudioBackup",version:1,data,check:hashJSON(data)});
+  if(manual&&!confirm("旧版の作品・素材・履歴を既存作品を残して追加します。続けますか？"))return;
+  await appendBackup(b,key);drawHome();
+  if(manual) {hideSheet();toast("旧版の取り込みが完了しました");}
+}
+function mergeLegacyPatch(p,x,base) {
+  const info=getItem(active)?.legacy;
+  if(!info||x.version!==1||x.project!==info.id||x.revision!==info.revision||x.base!==info.base||legacyFingerprint(p)!==info.fingerprint)
+    throw Error("旧版の基準作品を確認できません。対象の旧作品を取り込み、現在の形式で部分JSONを再出力してください。");
+  const scope={camera:"camera",element:"material",range:"range"}[x.type];
+  if(!base||base.scope!==scope||(scope==="material"&&x.selector!==base.selector)||(scope==="range"&&(x.lo!==base.from||x.hi!==base.to)))
+    throw Error("旧版JSONと同じ編集範囲を選んでください");
+  const fields=scope==="camera"?["keys","cam","ease"]:scope==="material"?["tracks","actions"]:["keys","tracks","actions"];
+  if(!x.data||Object.keys(x.data).some(k=>!fields.includes(k))||fields.some(k=>!Object.hasOwn(x.data,k)))throw Error("旧部分JSONの項目が不正です");
+  if(scope==="camera"){p.cam=x.data.cam;p.ease=x.data.ease;}
+  for(const k of fields.filter(k=>["keys","tracks","actions"].includes(k))){
+    // Legacy ranges include OUT for all types; use their original semantics.
+    const inside=a=>scope==="camera"?true:scope==="material"?a.selector===x.selector:(k==="keys"?a.t:a.start??0)>=x.lo&&(k==="keys"?a.t:a.start??0)<=x.hi;
+    if(!Array.isArray(x.data[k])||!x.data[k].every(a=>a&&inside(a)))throw Error("旧部分JSONに範囲外の変更があります");
+    const queue=copy(x.data[k]);p[k]=p[k].flatMap(a=>inside(a)?queue.splice(0,1):[a]).concat(queue);
+  }
+  p.keys.sort((a,b)=>a.t-b.t);if(new Set(p.keys.map(k=>k.t)).size!==p.keys.length)throw Error("キー時刻が重複しています");
+  return verify(p);
+}
+
 async function boot() {
   if (navigator.locks?.request)
     navigator.locks
@@ -4854,6 +5076,7 @@ async function boot() {
     });
     if (JSON.stringify(await get("doc:" + a.id)) !== JSON.stringify(p)) throw Error("移行の確認に失敗しました");
   }
+  if (!temp) { try { await migrateLegacy(false); } catch (e) { log("旧版移行: " + e.message); const warning=$("storageWarning"); warning.hidden=false; warning.textContent="旧版データを自動移行できませんでした。元データは保持されています。バックアップ・復元から再試行できます。"; } }
   drawHome();
 }
 boot().catch((e) => {
