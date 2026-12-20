@@ -59,16 +59,46 @@ def main():
   if d.get('ease')=='cinematic':u=u**3*(u*(u*6-15)+10)
   return {k:(defaults|left['cam'])[k]*(1-u)+(defaults|right['cam'])[k]*u for k in defaults}
  with sync_playwright() as pw:
-  exe=a.chromium or shutil.which('chromium') or shutil.which('chromium-browser'); browser=pw.chromium.launch(executable_path=exe)
+  exe=a.chromium or (None if Path(pw.chromium.executable_path).exists() else shutil.which('chromium') or shutil.which('chromium-browser')); browser=pw.chromium.launch(executable_path=exe)
   # Fixed logical viewport; output density is independent of editor size.
   legacy_w,legacy_h={'desktop':(960,540),'phone':(390,844),'tablet':(768,1024)}.get(out.get('screen'),(960,540)); webw=int(st.get('webW',legacy_w)); webh=int(st.get('webH',legacy_h)); vw=webw+140; vh=max(1,round(vw*a.height/a.width)); scale=a.width/vw*a.ss
-  context=browser.new_context(viewport={'width':vw,'height':vh},device_scale_factor=scale,offline=True)
-  page=context.new_page(); failures=set(); page.on('requestfailed',lambda r: failures.add(r.resource_type) if r.resource_type in ('image','font','stylesheet') else None); page.set_content('''<style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}iframe{position:absolute;width:960px;height:540px;border:0;border-radius:12px;background:white;transform-origin:center}</style><div id="stage"><iframe sandbox="allow-same-origin"></iframe></div>''')
-  page.locator('iframe').evaluate('''(el,[html,w,h,filter])=>new Promise(resolve=>{el.onload=()=>resolve(true);el.style.width=w+'px';el.style.height=h+'px';el.style.filter=filter;el.srcdoc=html})''',[d['html'],webw,webh,st.get('finish','none')]); missing=page.evaluate('''async()=>{let doc=document.querySelector('iframe').contentDocument;await doc.fonts.ready;await Promise.all([...doc.images].map(i=>i.decode().catch(()=>{})));return {images:[...doc.images].filter(i=>!i.naturalWidth).length,fonts:[...doc.fonts].filter(f=>f.status==='error').length};}''');
-  if missing['images'] or missing['fonts'] or failures: print(f'Warning: missing resources in offline render: {missing}, failed types: {sorted(failures)}. Embed assets before final export.',file=sys.stderr)
+  context=browser.new_context(service_workers='block',accept_downloads=False,viewport={'width':vw,'height':vh},device_scale_factor=scale,offline=True)
+  context.route('**/*',lambda route:route.abort()); page=context.new_page(); failures=set(); page.on('requestfailed',lambda r: failures.add(r.resource_type) if r.resource_type in ('image','font','stylesheet') else None); page.set_content('''<style>html,body{margin:0;width:100%;height:100%;overflow:hidden}#stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}iframe{position:absolute;width:960px;height:540px;border:0;border-radius:12px;background:white;transform-origin:center}</style><div id="stage"><iframe sandbox="allow-same-origin"></iframe></div>''')
+  interactive=st.get('interaction')
+  if interactive:
+   if interactive.get('version')!=1: p.error('Unsupported interaction version')
+   events=interactive['events']
+   if any(e['time']<0 or e['time']>float(duration) for e in events) or events!=sorted(events,key=lambda e:e['time']):p.error('Invalid interaction timeline')
+   page.clock.install(time=__import__('datetime').datetime(2025,1,1))
+   page.clock.pause_at(__import__('datetime').datetime(2025,1,1,0,0,1))
+   source=Path(__file__).with_name('interaction.js').read_text(encoding='utf-8')
+   runtime=source[:source.index('function validateInteraction')]
+   page.add_script_tag(content=runtime)
+   page.locator('iframe').evaluate("(el,[html,w,h,filter])=>new Promise(resolve=>{el.setAttribute('sandbox','allow-scripts');el.style.width=w+'px';el.style.height=h+'px';el.style.filter=filter;el.onload=()=>resolve(true);el.srcdoc=interactionDocument(html);})",[d['html'],webw,webh,st.get('finish','none')])
+   target=page.frames[1]
+   if not target.evaluate("typeof motionApplyEvent==='function'"):raise RuntimeError('Interactive runtime did not initialize')
+   target.evaluate("async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))}")
+   event_index=0
+   elapsed_ms=0
+  else:
+   page.locator('iframe').evaluate('''(el,[html,w,h,filter])=>new Promise(resolve=>{el.onload=()=>resolve(true);el.style.width=w+'px';el.style.height=h+'px';el.style.filter=filter;el.srcdoc=html})''',[d['html'],webw,webh,st.get('finish','none')]); missing=page.evaluate('''async()=>{let doc=document.querySelector('iframe').contentDocument;await doc.fonts.ready;await Promise.all([...doc.images].map(i=>i.decode().catch(()=>{})));return {images:[...doc.images].filter(i=>!i.naturalWidth).length,fonts:[...doc.fonts].filter(f=>f.status==='error').length};}''');
+   if missing['images'] or missing['fonts'] or failures: print(f'Warning: missing resources in offline render: {missing}, failed types: {sorted(failures)}. Embed assets before final export.',file=sys.stderr)
+  if not interactive:
+   page.frames[1].evaluate("""()=>{for(const x of document.querySelectorAll('[data-ms-scroll-y]'))x.scrollTo(+x.dataset.msScrollX,+x.dataset.msScrollY);for(const x of document.querySelectorAll('dialog[data-ms-dialog]')){x.close();x.showModal();}}""")
   page.evaluate('''bg=>document.querySelector('#stage').style.background=bg''','transparent' if a.transparent else d.get('bg') or '#343e60')
   for i in range(n):
-   now=float(start+i/a.fps); c=camera(now); page.evaluate('''({c,t,tracks,actions})=>{let s=document.querySelector('#stage'),f=document.querySelector('iframe'),b=Math.min(s.clientWidth/(f.offsetWidth+140),s.clientHeight/(f.offsetHeight+110));s.style.perspective=(c.p*b)+'px';f.style.transform=`translate(${c.x*b}px,${c.y*b}px) scale(${b*c.z}) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg)`;function applyMotion(doc,tracks,t){for(const a of doc.getAnimations()){if(a.id==='motion-studio-track')a.cancel();else{a.pause();a.currentTime=t*1000}}for(const tr of tracks){if(tr.off)continue;let nodes=doc.querySelectorAll(tr.selector);for(const node of nodes){let a=node.animate(tr.keyframes,{duration:(tr.full||tr.duration)*1000,fill:'both',easing:tr.easing||'linear'});a.id='motion-studio-track';a.pause();a.currentTime=((tr.offset||0)+Math.max(0,Math.min(tr.duration,t-(tr.start||0))))*1000;}}}applyMotion(f.contentDocument,tracks,t);const targets=new Map();for(const a of actions){if(a.off)continue;for(const node of f.contentDocument.querySelectorAll(a.selector)){if(!node.matches('textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel]'))continue;if(!targets.has(node))targets.set(node,node.defaultValue);if(t>=a.start){let chars=Array.from(a.text);targets.set(node,chars.slice(0,Math.floor(chars.length*Math.min(1,(t-a.start)/a.duration)+1e-8)).join(''))}}}for(const [node,value] of targets)node.value=value;}''',{'c':c,'t':now,'tracks':d.get('tracks',[]),'actions':d.get('actions',[])})
+   now=float(start+i/a.fps); c=camera(now)
+   if interactive:
+    frame_ms=round(now*1000)
+    while event_index<len(events) and events[event_index]['time']<=now:
+     event=events[event_index]; event_ms=round(event['time']*1000)
+     if event_ms>elapsed_ms:page.clock.run_for(event_ms-elapsed_ms)
+     target.evaluate("event=>motionApplyEvent(event)",event)
+     elapsed_ms=event_ms;event_index+=1
+    if frame_ms>elapsed_ms:page.clock.run_for(frame_ms-elapsed_ms)
+    elapsed_ms=frame_ms
+   page.evaluate('''({c,t,tracks,actions})=>{let s=document.querySelector('#stage'),f=document.querySelector('iframe'),b=Math.min(s.clientWidth/(f.offsetWidth+140),s.clientHeight/(f.offsetHeight+110));s.style.perspective=(c.p*b)+'px';f.style.transform=`translate(${c.x*b}px,${c.y*b}px) scale(${b*c.z}) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg)`;}''',{'c':c,'t':now})
+   page.frames[1].evaluate('''({tracks,actions,t,live})=>{function applyMotion(doc,tracks,t){for(const a of doc.getAnimations()){if(a.id==='motion-studio-track')a.cancel();else if(!live){a.pause();a.currentTime=t*1000}}for(const tr of tracks){if(tr.off)continue;let nodes=doc.querySelectorAll(tr.selector);for(const node of nodes){let a=node.animate(tr.keyframes,{duration:(tr.full||tr.duration)*1000,fill:'both',easing:tr.easing||'linear'});a.id='motion-studio-track';a.pause();a.currentTime=((tr.offset||0)+Math.max(0,Math.min(tr.duration,t-(tr.start||0))))*1000;}}}applyMotion(document,tracks,t);const targets=new Map();for(const a of actions){if(a.off)continue;for(const node of document.querySelectorAll(a.selector)){if(!node.matches('textarea,input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel]'))continue;if(!targets.has(node))targets.set(node,node.defaultValue);if(t>=a.start){let chars=Array.from(a.text);targets.set(node,chars.slice(0,Math.floor(chars.length*Math.min(1,(t-a.start)/a.duration)+1e-8)).join(''))}}}for(const [node,value] of targets)node.value=value;}''',{'tracks':d.get('tracks',[]),'actions':d.get('actions',[]),'t':now,'live':bool(interactive)})
    raw=page.screenshot(omit_background=a.transparent,scale='device'); im=Image.open(BytesIO(raw)); im=im.resize((a.width,a.height),Image.Resampling.LANCZOS); im.save(a.out/f'frame_{i:06d}.png'); print(f'\r{i+1}/{n}',end='',flush=True)
   browser.close()
  print()

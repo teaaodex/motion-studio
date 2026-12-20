@@ -1,0 +1,111 @@
+"""Browser regression for HTML import, replacement, persistence and script-driven preview."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parent
+
+
+def fixture(name, source, encoding="utf-8"):
+    return {"name": name, "mimeType": "text/html", "buffer": source.encode(encoding)}
+
+
+def choose(page, button, file):
+    with page.expect_file_chooser() as chooser:
+        page.locator(button).click()
+    chooser.value.set_files(file)
+
+
+def main():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page()
+            page.on("dialog", lambda dialog: dialog.accept())
+            page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+            expect(page.locator("#cards button[title='チャット UI']")).to_be_visible()
+
+            # Home picker, source decoding, preview and persisted project.
+            source = '<!doctype html><meta charset="Shift_JIS"><h1 id="heading">日本語の素材</h1>'
+            choose(page, "#importer", fixture("japanese.html", source, "shift_jis"))
+            expect(page.locator("#app")).to_be_visible()
+            expect(page.frame_locator("#frame").locator("#heading")).to_have_text("日本語の素材")
+            expect(page.locator("#elements")).to_contain_text("日本語の素材")
+            expect(page.locator("#projectTitle")).to_have_text("japanese")
+
+            # Replacing HTML should clear actions addressed to elements in the old page.
+            page.evaluate("extra.interaction={version:1,events:[{time:0,selector:'#heading',type:'click'}]}")
+            dynamic = '<!doctype html><div id="mount"></div><script>document.querySelector("#mount").textContent="Ready";</script>'
+            choose(page, "#load", fixture("dynamic.html", dynamic))
+            expect(page.frame_locator("#frame").locator("#mount")).to_be_attached()
+            expect(page.locator(".preview-panel").get_by_text("HTML操作 · Beta", exact=True)).to_be_visible()
+            assert page.evaluate("projectData().studio.interaction === undefined")
+            page.locator(".preview-panel").get_by_text("HTML操作 · Beta", exact=True).click()
+            expect(page.frame_locator("#irViewport iframe").locator("#mount")).to_have_text("Ready")
+            page.locator("#dismiss").click()
+
+            page.locator("#backToHub").click()
+            expect(page.locator("#hub")).to_be_visible()
+            page.reload()
+            page.locator("#cards button[title='japanese']").click()
+            expect(page.frame_locator("#frame").locator("#mount")).to_be_attached()
+            assert page.evaluate("projectData().html") == dynamic
+
+            # New project dialog file input.
+            page.locator("#backToHub").click()
+            page.locator("#newItem").click()
+            page.locator("#method").select_option("file")
+            page.locator("#startFile").set_input_files(fixture("fragment.html", '<h1 id="fragment">Fragment</h1>'))
+            page.locator("#sheetFoot").get_by_text("作成", exact=True).click()
+            expect(page.frame_locator("#frame").locator("#fragment")).to_have_text("Fragment")
+
+            # A relative JSON fetch works without a sibling file or an external request.
+            material = """<!doctype html><h1 id="mount"></h1><script>
+            fetch("./data.json").then(r=>r.json()).then(data=>document.querySelector("#mount").textContent=data.title);
+            </script>"""
+            choose(page, "#load", fixture("json-source.html", material))
+            page.get_by_role("button", name="その他", exact=True).click()
+            page.get_by_role("button", name="関連JSONをHTMLに内蔵", exact=True).click()
+            page.locator("#companionJSON").set_input_files({
+                "name": "data.json", "mimeType": "application/json",
+                "buffer": '{"title":"内蔵データ"}'.encode("utf-8"),
+            })
+            page.locator("#sheetFoot").get_by_text("内蔵する", exact=True).click()
+            expect(page.locator("#sheet")).not_to_be_visible()
+            page.locator(".preview-panel").get_by_text("HTML操作 · Beta", exact=True).click()
+            expect(page.frame_locator("#irViewport iframe").locator("#mount")).to_have_text("内蔵データ")
+            page.locator("#dismiss").click()
+
+            # Download a portable Studio, reopen it from file:// without using browser storage,
+            # and verify the previous project contents and embedded JSON survived.
+            page.get_by_role("button", name="その他", exact=True).click()
+            page.get_by_role("button", name="HTML単体で保存", exact=True).click()
+            link = page.get_by_role("link", name="HTMLをダウンロード")
+            expect(link).to_be_visible()
+            with TemporaryDirectory() as folder:
+                target = Path(folder) / "portable.html"
+                with page.expect_download() as download:
+                    link.click()
+                download.value.save_as(target)
+                reopened = browser.new_page()
+                reopened.add_init_script("Object.defineProperty(window,'indexedDB',{get(){throw new Error('Disabled for test')}})")
+                reopened.goto(target.as_uri())
+                expect(reopened.locator("#storageWarning")).to_contain_text("HTMLに内蔵された作品")
+                assert reopened.evaluate("portableMode && temp")
+                expect(reopened.locator("#cards button[title='japanese']")).to_be_visible()
+                assert reopened.evaluate("Array.from(memory.values()).some(v=>v?.html?.includes('data-motion-studio-json'))")
+                reopened.close()
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -18,3 +18,7 @@ python -m unittest test_render.py
 ```
 
 GitHub Pagesの配信元は引き続き main のルートです。
+
+## v1.2.0-beta.3
+単体HTMLにサンプル・資料・PCレンダラーのソースを内蔵し、作品と素材を含むStudio全体を再編集可能なHTMLとして保存できます。
+`python build_release.py --out dist --update-index` で単体HTMLとHTTPS配信用ZIPを生成します。

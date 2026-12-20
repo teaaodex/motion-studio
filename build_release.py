@@ -1,21 +1,93 @@
-"""Build the standalone HTML and ZIP from this exact checkout."""
-import argparse, hashlib, json, shutil, subprocess, zipfile
+"""Build a fully offline HTML and an optional hosted/PWA ZIP from the same source."""
+import argparse
+import base64
+import hashlib
+import json
+import re
+import subprocess
+import zipfile
 from pathlib import Path
 
-FILES = ['index.html','render.py','README.txt','README.md','AI_FORMAT.md','requirements.txt',
-         'manifest.webmanifest','sw.js','icon-192.png','icon-512.png','sample.json','sample-v3.json',
-         'portrait-v3.json','html2canvas-LICENSE.txt','.nojekyll','build_release.py','test_render.py']
-VERSION='1.1.0'
+FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md', 'AI_FORMAT.md',
+         'requirements.txt', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png',
+         'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
+         'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
+         'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html']
+VERSION = '1.2.0-beta.3'
+
+
+def script_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace(
+        '<', r'\u003c').replace('>', r'\u003e').replace('&', r'\u0026')
+
+
+def replace_data(source, identifier, value):
+    start = f'<script id="{identifier}" type="application/json">'
+    pattern = re.compile('(' + re.escape(start) + r').*?(</script>)', re.S)
+    result, n = pattern.subn(lambda m: m[1] + script_json(value) + m[2], source, count=1)
+    if n != 1:
+        raise ValueError(f'Missing embedded area: {identifier}')
+    return result
+
+
+def standalone(root):
+    source = (root / 'index.html').read_text(encoding='utf-8')
+    source = source.replace(' data-studio-hosted="true"', '', 1)
+    files = {
+        'projects': {
+            name: json.loads((root / filename).read_text(encoding='utf-8'))
+            for name, filename in [('基本カメラ', 'sample.json'), ('チャットUI演出', 'sample-v3.json'),
+                                   ('縦長PV', 'portrait-v3.json')]
+        },
+        'demo': (root / 'interactive-demo.html').read_text(encoding='utf-8'),
+        'icon192': 'data:image/png;base64,' + base64.b64encode((root / 'icon-192.png').read_bytes()).decode('ascii'),
+        'files': {
+            filename: (root / filename).read_text(encoding='utf-8')
+            for filename in ['README.txt', 'AI_FORMAT.md', 'render.py', 'interaction.js',
+                             'requirements.txt', 'html2canvas-LICENSE.txt']
+        },
+    }
+    source = replace_data(source, 'studio-bundled-files', files)
+    source = replace_data(source, 'studio-shell-data', '')
+    source = replace_data(source, 'studio-portable-data', None)
+    # The template includes the same app and bundled resources, with an empty template slot.
+    # Saving a portable copy fills the slot with this original template, avoiding recursion.
+    encoded = base64.b64encode(source.encode('utf-8')).decode('ascii')
+    return replace_data(source, 'studio-shell-data', encoded)
+
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--out',type=Path,default=Path('dist'));a=p.parse_args()
-    root=Path(__file__).resolve().parent;a.out.mkdir(parents=True,exist_ok=True)
-    try: commit=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True,stderr=subprocess.DEVNULL).strip()
-    except (OSError,subprocess.CalledProcessError):commit=None
-    prefix='HTML_Motion_Studio_v'+VERSION
-    manifest={'version':VERSION,'commit':commit,'sha256':{f:hashlib.sha256((root/f).read_bytes()).hexdigest() for f in FILES}}
-    shutil.copyfile(root/'index.html',a.out/(prefix+'.html'))
-    with zipfile.ZipFile(a.out/(prefix+'.zip'),'w',zipfile.ZIP_DEFLATED) as z:
-        for f in FILES:z.write(root/f,prefix+'/'+f)
-        z.writestr(prefix+'/BUILD.json',json.dumps(manifest,indent=2)+'\n')
-    (a.out/'BUILD.json').write_text(json.dumps(manifest,indent=2)+'\n')
-if __name__=='__main__':main()
+    p = argparse.ArgumentParser()
+    p.add_argument('--out', type=Path, default=Path('dist'))
+    p.add_argument('--update-index', action='store_true', help='also update the hosted index.html')
+    args = p.parse_args()
+    root = Path(__file__).resolve().parent
+    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        commit = subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                                         text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    html = standalone(root)
+    hosted = html.replace('<html ', '<html data-studio-hosted="true" ', 1)
+    if args.update_index:
+        (root / 'index.html').write_text(hosted, encoding='utf-8')
+    prefix = 'HTML_Motion_Studio_v' + VERSION
+    standalone_bytes = html.encode('utf-8')
+    (args.out / (prefix + '.html')).write_bytes(standalone_bytes)
+    package = {f: (root / f).read_bytes() for f in FILES if f != 'index.html'}
+    package['index.html'] = hosted.encode('utf-8')
+    manifest = {
+        'version': VERSION, 'commit': commit,
+        'standalone_sha256': hashlib.sha256(standalone_bytes).hexdigest(),
+        'sha256': {f: hashlib.sha256(data).hexdigest() for f, data in package.items()},
+    }
+    with zipfile.ZipFile(args.out / (prefix + '.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        for f, data in package.items():
+            z.writestr(prefix + '/' + f, data)
+        z.writestr(prefix + '/BUILD.json', json.dumps(manifest, indent=2) + '\n')
+    (args.out / 'BUILD.json').write_text(json.dumps(manifest, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    main()

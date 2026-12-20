@@ -62,3 +62,6 @@ AIへの指示例
 ## v1.1 旧形式の互換性
 完全な旧作品JSONの output.screen（desktop / phone / tablet）、output.alpha を studio.webW / webH と bg に変換します。明示された width / height を優先します。正式な部分編集形式は MotionPatch/1 のままです。
 旧 MotionStudioPatch/version 1 は、旧DBまたは旧バックアップから移行した作品の元ID、revision、base と現在の作品の編集内容を検証できる場合にのみ受け付けます。元の scope（element は material に対応）と範囲を選び、JSONを貼り付けて差分確認します。旧 range の OUT はすべての開始時刻を含みます。適用後は現行形式を再出力してください。基準版の一致が確認できない場合は新しい部分JSONを出力してください。旧パッチの書き出しは変換済みの完全な作品JSONになります。
+
+## インタラクティブ Beta
+完全な作品JSONの studio.interaction は {"version":1,"events":[{"time":0.5,"type":"click","selector":"#settings"}]} の形式です。時刻は作品先頭からの秒で昇順。通常のAI / JSONで検証・適用できます。再現対象は自己完結した自作HTML。記録中は撮影用のサンプル値を使用してください。

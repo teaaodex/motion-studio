@@ -1,0 +1,6 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>撮影サンプル</title>
+<style>body{font:18px system-ui;margin:3rem;background:#eef2f8;color:#172337}button{font:inherit;padding:.5em 1em;border:1px solid #51698a;background:white;border-radius:6px}dialog{border:1px solid #56667d;border-radius:8px;padding:2rem}dialog::backdrop{background:#15243d66}</style>
+<h1>プロジェクト一覧</h1><button id="go">作品を開く</button>
+<section id="editor" hidden><h2>作品設定</h2><button id="settings">設定を表示</button></section>
+<dialog id="panel"><form method="dialog"><label>作品名 <input id="title" value="春の紹介映像"></label><button id="close">閉じる</button></form></dialog>
+<script>document.querySelector('#go').onclick=()=>{document.querySelector('#editor').hidden=false;document.querySelector('#go').hidden=true};document.querySelector('#settings').onclick=()=>document.querySelector('#panel').showModal()</script></html>
