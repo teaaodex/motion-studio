@@ -295,10 +295,43 @@ function MotionStudioCaptureEffect(ctx,effect,bounds) {
     }
     ctx.clip();
   }
-  if(effect.blur>0) {
-    if(typeof ctx.filter!=="string") throw Error("このブラウザのCanvasはぼかし描画に非対応です。PCレンダリングを使用してください");
-    const matrix=ctx.getTransform(), zoom=Math.hypot(matrix.a,matrix.b);
-    ctx.filter=(ctx.filter==="none"?"":ctx.filter+" ")+"blur("+effect.blur*zoom+"px)";
+}
+
+// Blur the composed subtree once. Filtering separate paint calls clips shadows
+// and makes adjacent shapes bleed through each other at their shared edges.
+async function MotionStudioRenderStack(renderer,stack) {
+  const blur=stack.element.container.motionEffect?.blur;
+  if(!blur) return renderer.renderStackContent(stack);
+  renderer.applyEffects([]);
+  const destination=renderer.ctx, source=destination.canvas;
+  if(typeof destination.filter!=="string") throw Error("このブラウザのCanvasはぼかし描画に非対応です。PCレンダリングを使用してください");
+  const pixels=source.width*source.height;
+  const used=renderer.motionBlurPixels||0;
+  if(used+pixels>33554432) throw Error("ぼかし描画のGPUメモリ上限を超えました。PCレンダリングを使用してください");
+  const surface=document.createElement("canvas");
+  surface.width=source.width;
+  surface.height=source.height;
+  const context=surface.getContext("2d");
+  if(!context) throw Error("ぼかし描画用Canvasを確保できません。PCレンダリングを使用してください");
+  const matrix=destination.getTransform();
+  context.setTransform(matrix);
+  context.textBaseline=destination.textBaseline;
+  renderer.motionBlurPixels=used+pixels;
+  renderer.ctx=context;
+  try {
+    await renderer.renderStackContent(stack);
+    renderer.applyEffects([]);
+    destination.save();
+    try {
+      destination.setTransform(1,0,0,1,0,0);
+      destination.filter="blur("+blur*Math.hypot(matrix.a,matrix.b)+"px)";
+      destination.drawImage(surface,0,0);
+    } finally { destination.restore(); }
+  } finally {
+    renderer.applyEffects([]);
+    renderer.ctx=destination;
+    renderer.motionBlurPixels=used;
+    surface.width=surface.height=1;
   }
 }
 

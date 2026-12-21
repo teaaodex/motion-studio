@@ -43,6 +43,8 @@ def patch_capture_waits(source):
         ('e.styles.isTransformed()||jB(A)&&t.styles.isTransparent()', 'e.styles.isTransformed()||e.motionEffect||jB(A)&&t.styles.isTransparent()'),
         ('this.effects.push(new os(e,t,r))),0!==this.container.styles.overflowX',
          'this.effects.push(new os(e,t,r))),this.container.motionEffect&&this.effects.push({type:3,target:6,value:this.container.motionEffect,bounds:this.container.bounds}),0!==this.container.styles.overflowX'),
+        ('e.element.container.styles.isVisible()?[4,this.renderStackContent(e)]',
+         'e.element.container.styles.isVisible()?[4,MotionStudioRenderStack(this,e)]'),
         ('Bs(A)&&(this.path(A.path),this.ctx.clip()),this._activeEffects.push(A)',
          'Bs(A)&&(this.path(A.path),this.ctx.clip()),3===A.type&&MotionStudioCaptureEffect(this.ctx,A.value,A.bounds),this._activeEffects.push(A)'),
     ]
