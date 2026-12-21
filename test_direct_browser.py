@@ -68,6 +68,12 @@ def main():
                 p:{...p,html:'<!doctype html><html><head><style>html,body{margin:0;height:100%;background:blue}</style></head><body></body></html>'}},
                 {cancelled:false},()=>{});
               if(!blank.blob.size)throw Error('Empty HTML body capture failed');
+              const diagnosticJob=new ExportJob(()=>{},1);
+              await runDirectExport({...o,frames:[0],format:'png'},diagnosticJob,()=>{});
+              const diagnostic=diagnosticJob.diagnostics('test');
+              if (!diagnostic.clone?.adopted || diagnostic.render?.tileCount<1 ||
+                  !diagnostic.summary.some(stage=>stage.stage==='クローンのDOM')) throw Error('Capture diagnostics incomplete');
+              if (JSON.stringify(diagnostic).includes('background:red')) throw Error('HTML leaked in diagnostics');
               const modern=await runDirectExport({...o,format:'png',frames:[0],p:{...p,
                 html:'<!doctype html><style>html,body{margin:0;height:100%;background:oklch(50% .2 250)}body::before{content:"";color:color(display-p3 0 1 0)}</style>'}},
                 {cancelled:false},()=>{});

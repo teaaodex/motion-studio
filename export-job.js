@@ -8,15 +8,51 @@ class ExportJob {
     this.done = 0;
     this.saved = 0;
     this.log = [];
+    this.initial = [];
+    this.failures = [];
+    this.nextEvent = 0;
+    this.nextStep = 0;
+    this.activeSteps = new Map();
+    this.timings = new Map();
+    this.context = {};
+    this.outcome = "running";
+  }
+  diagnostics(appVersion) {
+    return {
+      version:3, appVersion, outcome:this.outcome,
+      elapsedMs:Math.max(0, Date.now()-this.started),
+      frames:this.frames, completed:this.done, saved:this.saved,
+      ...this.context,
+      activeSteps:[...this.activeSteps.values()].map(step => ({
+        stage:step.stage,frame:step.frame,id:step.id,timeoutMs:step.timeoutMs,elapsedMs:Math.max(0,Date.now()-step.started)
+      })),
+      summary:[...this.timings.values()].map(({stage,count,failed,totalMs,maxMs}) => ({
+        stage,count,failed,averageMs:Math.round(totalMs/count),maxMs
+      })),
+      eventCount:this.nextEvent,
+      events:[...new Map([...this.initial,...this.failures,...this.log].map(event => [event.seq,event])).values()]
+        .sort((a,b) => a.seq-b.seq)
+    };
   }
   get signal() { return this.controller.signal; }
   get cancelled() { return this.signal.aborted; }
   set cancelled(value) { if (value) this.stop(); }
-  stop(reason = "中止しました") { this.controller.abort(Error(reason)); }
+  stop(reason = "中止しました", trigger = "request") {
+    if (this.cancelled) return;
+    this.context.stop = {trigger,elapsedMs:Date.now()-this.started};
+    this.note("書き出し中止",null,trigger);
+    this.controller.abort(Error(reason));
+  }
   check() { if (this.cancelled) throw this.signal.reason; }
-  note(stage, frame, detail, message) {
-    const event = {stage, frame, detail, elapsedMs: Date.now() - this.started};
-    if (message) event.message = String(message).replace(/(?:https?:|data:|blob:|file:)[^\s"'<>]+/gi,"[resource]").slice(0,350);
+  note(stage, frame, detail, message, data) {
+    const event = {seq:++this.nextEvent,stage,frame,detail,elapsedMs:Math.max(0,Date.now()-this.started)};
+    if (message) event.message = exportDiagnosticMessage(message);
+    if (data) Object.assign(event,data);
+    if (this.initial.length < 28) this.initial.push(event);
+    if (message || detail === "EXPORT_TIMEOUT") {
+      this.failures.push(event);
+      if (this.failures.length > 24) this.failures.shift();
+    }
     this.log.push(event);
     if (this.log.length > 160) this.log.shift();
   }
@@ -27,7 +63,10 @@ class ExportJob {
   async step(stage, frame, ms, operation, disposeLate) {
     this.check();
     this.show(stage, frame);
-    this.note(stage, frame, "start");
+    const id = ++this.nextStep;
+    this.note(stage, frame, "start",null,{id,timeoutMs:ms});
+    this.activeSteps.set(id,{id,stage,frame,timeoutMs:ms,started:Date.now()});
+    let failed = true;
     let timer, abort, abandoned = false;
     const scope = new AbortController();
     const started = Date.now();
@@ -55,16 +94,56 @@ class ExportJob {
         throw error;
       }
       this.check();
-      this.note(stage, frame, "ok");
+      failed = false;
+      this.note(stage, frame, "ok",null,{id,durationMs:Math.max(0,Date.now()-started)});
       return value;
     } catch (error) {
-      this.note(stage, frame, error?.code || error?.name || "error", error?.message || error);
+      const type = exportDiagnosticType(error);
+      this.note(stage, frame, type, error?.message || error,{id,durationMs:Math.max(0,Date.now()-started),errorType:type});
       throw error;
     } finally {
+      this.activeSteps.delete(id);
+      const durationMs = Math.max(0,Date.now()-started);
+      const stats = this.timings.get(stage) || {stage,count:0,failed:0,totalMs:0,maxMs:0};
+      stats.count++;
+      stats.failed += Number(failed);
+      stats.totalMs += durationMs;
+      stats.maxMs = Math.max(stats.maxMs,durationMs);
+      this.timings.set(stage,stats);
       clearTimeout(timer);
       this.signal.removeEventListener("abort", abort);
     }
   }
+}
+
+// Exception strings can contain HTML, selectors or local paths. Keep only recognized
+// signatures and a fixed description, with no raw browser or project text.
+function exportDiagnosticMessage(message) {
+  const value = String(message || "");
+  const signatures = [
+    [/unsupported color function/i,"unsupported-css-color"],
+    [/クローンのDOM|cloned (?:iframe|document)|iframe window/i,"clone-document"],
+    [/フォント|\bfont/i,"font"],
+    [/クローンの画像|画像|image/i,"image"],
+    [/タイムアウト|制限時間|timed? ?out/i,"timeout"],
+    [/中止|一時停止|abort/i,"cancelled"],
+    [/メモリ|allocat|quota|容量/i,"allocation-or-quota"],
+    [/GPU|WebGL|context lost/i,"gpu"],
+    [/VideoEncoder|WebCodecs|codec|エンコード|フレーム不足/i,"encoder"],
+    [/非対応|not supported/i,"unsupported"],
+    [/Worker/i,"worker"],
+    [/PNG/i,"png"],
+    [/ZIP/i,"zip"],
+  ];
+  return signatures.find(([pattern]) => pattern.test(value))?.[1] || "unrecognized-error";
+}
+
+function exportDiagnosticType(error) {
+  const allowed = ["EXPORT_TIMEOUT","EXPORT_CAPTURE","Error","TypeError","RangeError",
+    "AbortError","NotSupportedError","InvalidStateError","OperationError","QuotaExceededError",
+    "DataError","SecurityError","EncodingError","NotReadableError"];
+  for (const value of [error?.code,error?.name]) if (allowed.includes(value)) return value;
+  return "Error";
 }
 
 function openExportCheckpoints() {

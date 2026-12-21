@@ -1,6 +1,54 @@
 // Direct export integration. The editor project and playback state are never modified.
 const pcExportDialog = exportDialog;
 let directJob = null;
+let lastDirectDiagnostics = null;
+
+function exportEnvironment() {
+  const ua = navigator.userAgent || "";
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac/i.test(ua));
+  const browser = ua.match(/(EdgA?|EdgiOS|CriOS|FxiOS|SamsungBrowser|Firefox|Chrome|Version)\/(\d+)/);
+  return {
+    os:ios ? "iOS/iPadOS" : /Android/i.test(ua) ? "Android" : /Windows/i.test(ua) ? "Windows" : /Mac/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "unknown",
+    browser:browser?.[1] === "Version" ? "Safari" : browser?.[1] || "unknown",
+    browserMajor:browser ? Number(browser[2]) : null,
+    fileOrigin:location.protocol === "file:",
+    secureContext:globalThis.isSecureContext === true,
+    visibility:document.visibilityState,
+    capabilities:{
+      videoEncoder:typeof VideoEncoder === "function",
+      videoFrame:typeof VideoFrame === "function",
+      mediaRecorder:typeof MediaRecorder === "function",
+      worker:typeof Worker === "function",
+      imageBitmap:typeof createImageBitmap === "function",
+      indexedDB:typeof indexedDB !== "undefined",
+      wakeLock:!!navigator.wakeLock
+    }
+  };
+}
+
+function exportResourceCounts(doc) {
+  const images = [...(doc.images || [])];
+  const fonts = [...(doc.fonts || [])];
+  return {
+    readyState:doc.readyState || null,
+    bodyNodes:doc.body?.childNodes?.length ?? null,
+    images:images.length,
+    pendingImages:images.filter(image => !image.complete).length,
+    unavailableImages:images.filter(image => image.complete && !image.naturalWidth).length,
+    fonts:fonts.length,
+    loadingFonts:fonts.filter(font => font.status === "loading").length,
+    failedFonts:fonts.filter(font => font.status === "error").length
+  };
+}
+
+function setExportSettings(job, options) {
+  job.context.settings = {
+    format:options.format,width:options.w,height:options.h,fps:options.fps,
+    ss:options.ss,interactive:options.interactive,bitrate:options.bitrate,
+    firstTime:options.frames[0],lastTime:options.frames.at(-1)
+  };
+}
+
 function exportDialogTabs(){
   pcExportDialog();
   const pc=document.createElement("section"), direct=document.createElement("section");
@@ -20,6 +68,8 @@ function exportDialogTabs(){
   <p id="directEstimate" role="status"></p><small id="directWarning"></small>
   <div class="row"><button id="directStart" class="primary">書き出し開始</button><button id="directResume" hidden>前回の続き</button><button id="directPause" disabled>一時停止</button><button id="directCancel" disabled>中止</button></div>
   <progress id="directProgress" max="1" value="0" style="width:100%"></progress><p id="directStatus" role="status"></p><div id="directResult" class="row"></div>
+  <div class="row"><button id="directDiagnostics" disabled>診断ログを保存</button>
+  <small>書き出し中にも保存できます。素材・プロジェクト名・URLは含めません。</small></div>
   </div><small>再描画方式ではHTMLのCSS表現に一部制約があります。完全なブラウザ描画・特殊な映像形式はPCタブで利用してください。</small>`;
   direct.style.minWidth="0";direct.querySelectorAll("label").forEach(l=>{l.style.cssText="display:flex;flex-direction:column;flex:1;min-width:100px;gap:4px";});
   direct.querySelector('label:has(#directInteractive)').style.cssText="display:flex;align-items:center;gap:6px";
@@ -31,6 +81,13 @@ function exportDialogTabs(){
   $("directInteractive").checked=!!extra.interaction;
   const checkpointKey = "project:" + active;
   const resumeButton = $("directResume");
+  const diagnosticButton = $("directDiagnostics");
+  const appVersion = document.querySelector("[data-studio-version]")?.textContent?.trim() || null;
+  diagnosticButton.disabled = !lastDirectDiagnostics;
+  diagnosticButton.onclick = () => {
+    const data = directJob?.diagnostics(appVersion) || lastDirectDiagnostics;
+    if (data) download(new Blob([JSON.stringify(data,null,2)], {type:"application/json"}),"motion-export-log.json");
+  };
   async function refreshCheckpoint() {
     let db;
     try {
@@ -58,8 +115,8 @@ function exportDialogTabs(){
     $("directRange").disabled=o.format==="png";$("directBitrate").disabled=!video;
   }catch(e){$("directEstimate").textContent=e.message;}}
   direct.addEventListener("change",estimate);estimate();
-  $("directCancel").onclick = () => directJob?.stop();
-  $("directPause").onclick = () => directJob?.stop("一時停止しました");
+  $("directCancel").onclick = () => directJob?.stop("中止しました","cancel-button");
+  $("directPause").onclick = () => directJob?.stop("一時停止しました","pause-button");
   $("directStart").onclick = () => start(false);
   resumeButton.onclick = () => start(true);
   async function start(resume) {
@@ -73,6 +130,10 @@ function exportDialogTabs(){
       progress.value = i / n;
     }, requested.frames.length);
     directJob = job;
+    diagnosticButton.disabled = false;
+    job.context.environment = exportEnvironment();
+    job.context.mode = {selected:$("directMode").value, resume};
+    setExportSettings(job,requested);
     const controls = [...direct.querySelectorAll("select,input,#directStart,#directResume")];
     controls.forEach(control => control.disabled = true);
     $("directCancel").disabled = false;
@@ -98,6 +159,7 @@ function exportDialogTabs(){
             if (!saved) throw Error("再開できるデータがありません");
             selected = saved.options;
             job.frames = selected.frames.length;
+            setExportSettings(job,selected);
           } else {
             if (saved?.count && !confirm("前回の一時保存を削除して、新しく書き出しますか？")) {
               throw Error("一時保存を保持しました。「前回の続き」から再開できます");
@@ -107,8 +169,13 @@ function exportDialogTabs(){
           }
           checkpoint = exportCheckpoint(db, checkpointKey, saved, job.signal);
           $("directPause").disabled = false;
+          job.context.checkpoint = {available:true,initialFrames:saved.count};
           try {
             const capacity = await job.step("保存容量の確認",null,3000,() => navigator.storage?.estimate?.());
+            if (Number.isFinite(capacity?.quota) && Number.isFinite(capacity?.usage)) {
+              const availableMiB = Math.max(0,(capacity.quota-capacity.usage)/1048576);
+              job.context.checkpoint.freeMibBucket = 2**Math.floor(Math.log2(Math.max(1,availableMiB)));
+            }
             if (capacity?.quota && capacity.quota <= capacity.usage) throw Error("一時保存領域に空きがありません");
           } catch (error) {
             job.check();
@@ -150,14 +217,19 @@ function exportDialogTabs(){
         + (selected.format === "recorder" ? "（簡易録画）" : " · " + selected.frames.length + " フレーム")
         + (resumable && !checkpoint ? "（途中保存なし）" : "");
       progress.value = 1;
+      job.outcome = "success";
+      job.context.output = {format:output.ext,bytes:output.blob.size};
     } catch (error) {
       status.textContent = (job.cancelled ? job.signal.reason.message : error.message)
         + (checkpoint?.manifest.count ? " · " + checkpoint.manifest.count + "フレーム保存済み" : "");
-      const detail = {version:2, settings:{format:selected.format,width:selected.w,height:selected.h,fps:selected.fps,ss:selected.ss,
-        interactive:selected.interactive}, frames:job.frames, completed:job.done, saved:job.saved, events:job.log};
-      result.append(btn("診断ログを保存", () => download(new Blob([JSON.stringify(detail,null,2)], {type:"application/json"}), "motion-export-log.json")));
+      job.outcome = job.cancelled ? "cancelled" : "failed";
+      job.context.error = {
+        type:exportDiagnosticType(error),
+        signature:exportDiagnosticMessage(error?.message)
+      };
     } finally {
       db?.close();
+      lastDirectDiagnostics = job.diagnostics(appVersion);
       directJob = null;
       controls.forEach(control => control.disabled = false);
       $("directCancel").disabled = true;
@@ -171,6 +243,7 @@ exportDialog=exportDialogTabs;
 const directDismiss=dismiss;
 dismiss=function(fromBack=false){
   if (directJob) {
+    directJob.note("書き出し画面",null,fromBack ? "back-ignored" : "dismiss-ignored");
     if (fromBack) rearm();
     return;
   }
@@ -197,6 +270,7 @@ function MotionCaptureCloneReady(frame, root, capture) {
       if (Date.now() >= expires) { cleanup(); reject(Error("クローンのDOMが準備できません")); return; }
       if (!frame.isConnected) { cleanup(); reject(Error("描画用クローンが取り外されました")); return; }
       const doc = frame.contentDocument;
+      capture?.observe?.(doc,doc?.documentElement === root);
       if (doc?.documentElement === root && doc.body && doc.readyState !== "loading") {
         cleanup();
         resolve(frame);
@@ -357,7 +431,8 @@ async function runDirectExport(o,job,report,checkpoint){
   let blob,cache;
   let compatibleColors = false, smallTiles = false;
   try{
-    visibility = () => { if (document.hidden) job.stop("画面が切り替わったため停止しました"); };
+    visibility = () => { job.note("画面表示",null,document.hidden ? "hidden" : "visible");
+      if (document.hidden) job.stop("画面が切り替わったため停止しました","visibility-hidden"); };
     document.addEventListener("visibilitychange", visibility);
     // A wake lock is optional. A browser that never resolves it cannot block export.
     try {
@@ -367,7 +442,10 @@ async function runDirectExport(o,job,report,checkpoint){
       }).catch(() => {});
     } catch {}
     if (video) {
-      spec = await step("動画形式の確認",null,15000,() => DirectExport.codecFor(format,w,h,fps,bitrate));
+      spec = await step("動画形式の確認",null,15000,() => DirectExport.codecFor(format,w,h,fps,bitrate,probe => {
+        job.note("コーデック候補",null,probe.status,null,{codec:probe.codec,acceleration:probe.hardwareAcceleration});
+      }));
+      job.context.codec = {name:spec.config.codec,container:spec.format,acceleration:spec.config.hardwareAcceleration};
       await step("エンコーダー試験",null,20000,async signal => {
         const test = DirectExport.encoder(spec,w,h,fps,budget);
         const close = () => test.close();
@@ -393,9 +471,11 @@ async function runDirectExport(o,job,report,checkpoint){
         job.note("書き出しWorker",null,"main-thread-fallback");
       }
     }
+    job.context.encoding = {worker:!!worker};
     if (!worker && video) enc = DirectExport.encoder(spec,w,h,fps,budget);
     if (!worker && format === "zip") zip = new DirectExport.PNGZip();
     projection = DirectExport.projector(w,h);
+    job.context.gpu = {maxTexture:projection.maxTexture,sourcePixelBudget:pixels,encodedByteBudget:budget};
     if(w>projection.maxTexture||h>projection.maxTexture)throw Error("端末のGPUが指定解像度に対応していません");
     const frameStyle = `position:fixed;left:0;top:0;width:${sw}px;height:${sh}px;border:0;opacity:0;pointer-events:none`;
     function captureFrame() {
@@ -411,6 +491,11 @@ async function runDirectExport(o,job,report,checkpoint){
     for (const time of frames) DirectExport.geometry(w,h,sw,sh,DirectExport.camera(p,time));
     const parsed=new DOMParser().parseFromString(p.html,"text/html");
     const external=[...parsed.querySelectorAll('img[src],link[rel~="stylesheet"][href]')].filter(n=>! /^(data:|blob:|#)/i.test(n.getAttribute("src")||n.getAttribute("href")||""));
+    job.context.assets = {
+      sourceWidth:sw,sourceHeight:sh,htmlBytes:new Blob([p.html]).size,
+      elements:parsed.querySelectorAll("*").length,externalResources:external.length,
+      tracks:p.tracks?.length || 0,actions:p.actions?.length || 0
+    };
     if(external.length)throw Error("外部画像・CSSが "+external.length+" 件あります。HTMLに埋め込んでから書き出してください");
     let doc,prev=directSource(p.html),eventIndex=0,pending,ready,bridgeError="";
     const events=interactive?(p.studio?.interaction?.events||[]):[];
@@ -454,6 +539,9 @@ async function runDirectExport(o,job,report,checkpoint){
       if (g.empty) return projection.end(p.bg,video||record);
       const scale = Math.max(1,g.density*ss);
       const regions = DirectExport.tiles(g.region,scale,projection.maxTexture,smallTiles ? Math.min(pixels,1024 * 1024) : pixels);
+      job.context.render = {frame:i+1,scale:Math.round(scale*1000)/1000,
+        sourceWidth:g.region.width,sourceHeight:g.region.height,tileCount:regions.length,compatibleColors,
+        resources:exportResourceCounts(doc)};
       for (const r of regions) {
         let source;
         const animations=doc.getAnimations?.()||[];
@@ -477,11 +565,21 @@ async function runDirectExport(o,job,report,checkpoint){
           let colors;
           try{
             if (compatibleColors) colors = exportColorAdapter(doc);
-            source=await step("HTMLの描画",i,60000,signal => html2canvas(doc.documentElement,{motionCapture:(stage, operation) => step(stage,i,8000,stageSignal => {
+            source=await step("HTMLの描画",i,60000,signal => {
+              const capture = (stage,operation) => step(stage,i,8000,stageSignal => {
                 if (signal.aborted) throw signal.reason;
                 return operation(stageSignal);
-              }),scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
-              onclone(clone){job.show("クローンの描画",i+1);job.note("クローンの描画",i+1,"start");for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,colors?.normalize(v) ?? v,"important");}}}),releaseCanvas);
+              });
+              let lastObservation = 0;
+              capture.observe = (clone,adopted) => {
+                const now = Date.now();
+                if (now-lastObservation < 200 && job.context.clone?.adopted === adopted && job.context.clone?.readyState === clone?.readyState) return;
+                lastObservation = now;
+                job.context.clone = {frame:i+1,adopted,...(clone ? exportResourceCounts(clone) : {})};
+              };
+              return html2canvas(doc.documentElement,{motionCapture:capture,scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
+              onclone(clone){capture.observe(clone,true);job.show("クローンの描画",i+1);job.note("クローンの描画",i+1,"start");for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,colors?.normalize(v) ?? v,"important");}}});
+            },releaseCanvas);
           } catch (cause) {
             const error = Error(cause?.message || String(cause), {cause});
             error.code = "EXPORT_CAPTURE";

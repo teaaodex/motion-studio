@@ -165,14 +165,14 @@ function makeDirectExport() {
     return {canvas:output,maxTexture:Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),
       begin,tile,end,dispose(){gl.deleteTexture(texture);gl.deleteBuffer(b);gl.deleteProgram(p);gl.getExtension("WEBGL_lose_context")?.loseContext();c.width=c.height=1;output.width=output.height=1;}};
   }
-  async function codecFor(format,w,h,fps,bitrate){
+  async function codecFor(format,w,h,fps,bitrate,observe){
     if(typeof VideoEncoder==="undefined"||typeof VideoFrame==="undefined")throw Error("WebCodecs非対応です。PNG連番かPC書き出しを使用してください");
     const level=w*h*fps>3840*2160*30?"34":w*h*fps>1920*1080*30?"33":"2a";
     const candidates=format==="mp4"?["avc1.6400"+level,"avc1.4200"+level]:format==="webm"?["vp09.00.51.08","vp8"]:["avc1.6400"+level,"avc1.4200"+level,"vp09.00.51.08","vp8"];
     for(const codec of candidates){const avc=codec.startsWith("avc");for(const hardwareAcceleration of ["prefer-hardware","no-preference"]){try{
       const config={codec,width:w,height:h,framerate:fps,bitrate,hardwareAcceleration,latencyMode:"realtime",...(avc?{avc:{format:"avc"}}:{})};
-      const s=await VideoEncoder.isConfigSupported(config);if(s.supported)return {config:s.config,format:avc?"mp4":"webm"};
-    }catch{}}}throw Error("指定された解像度・FPSの動画エンコードに非対応です。PNG連番、解像度変更、またはPC書き出しを使用してください");
+      const s=await VideoEncoder.isConfigSupported(config);observe?.({codec,hardwareAcceleration,status:s.supported?"supported":"unsupported"});if(s.supported)return {config:s.config,format:avc?"mp4":"webm"};
+    }catch{observe?.({codec,hardwareAcceleration,status:"probe-error"});}}}throw Error("指定された解像度・FPSの動画エンコードに非対応です。PNG連番、解像度変更、またはPC書き出しを使用してください");
   }
   function encoder(spec,w,h,fps,budget){
     const samples=[];let config,error,used=0,index=0;
