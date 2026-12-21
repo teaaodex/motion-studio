@@ -1,7 +1,7 @@
 name: Interactive renderer regression
 on:
   push:
-    branches: [main, beta/interactive-v120, beta/direct-export-v130]
+    branches: [main, beta/interactive-v120, beta/direct-export-v130, beta/export-stability-v131]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,4 +22,5 @@ jobs:
       - run: python test_interactive_render.py
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: node test_direct.cjs
+      - run: node test_export_job.cjs
       - run: python test_direct_browser.py

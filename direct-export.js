@@ -1,5 +1,5 @@
 /* Motion Studio direct export — dependency-free container writers, fixed-clock camera and renderer. */
-const DirectExport = (() => {
+function makeDirectExport() {
   const bytes = (...a) => new Uint8Array(a);
   const str = s => new TextEncoder().encode(s);
   const u16 = n => bytes(n>>>8,n);
@@ -58,7 +58,7 @@ const DirectExport = (() => {
       const common=join(le16(20),le16(0x800),le16(0),le16(0),le16(33),le32(c),le32(s),le32(s),le16(n.length),le16(0));
       const local=join(le32(0x04034b50),common,n);
       this.central.push(join(le32(0x02014b50),le16(20),common,le16(0),le16(0),le16(0),le32(0),le32(this.offset),n));
-      this.parts.push(local,data);this.offset+=local.length+s;
+      this.parts.push(local,blob);this.offset+=local.length+s;
     }
     finish(){const c=len(this.central);return new Blob([...this.parts,...this.central,join(le32(0x06054b50),le16(0),le16(0),le16(this.central.length),le16(this.central.length),le32(c),le32(this.offset),le16(0))],{type:"application/zip"});}
   }
@@ -100,10 +100,38 @@ const DirectExport = (() => {
     density=base*c.z/Math.min(...poly.map(a=>a[2]))*(1+Math.max(w,h)/(2*perspective)*Math.max(Math.abs(Math.sin(r("rx"))),Math.abs(Math.sin(r("ry")))));
     return {vertices:new Float32Array(vertices),density,region};
   }
+  function subregion(geometry, region){
+    const full = geometry.region, a = geometry.vertices, vertices = [];
+    for (const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
+      const x = (region.x + u * region.width - full.x) / full.width;
+      const y = (region.y + v * region.height - full.y) / full.height;
+      for(let j=0;j<3;j++) vertices.push(a[j] + x * (a[5+j]-a[j]) + y * (a[10+j]-a[j]));
+      vertices.push(u,v);
+    }
+    return {region, vertices:new Float32Array(vertices)};
+  }
+  function tiles(region, scale, maxEdge, maxPixels){
+    if (Math.ceil(region.width*scale)<=maxEdge && Math.ceil(region.height*scale)<=maxEdge
+      && Math.ceil(region.width*scale)*Math.ceil(region.height*scale)<=maxPixels) return [region];
+    const edge = Math.floor(Math.min(maxEdge,Math.sqrt(maxPixels))/scale)-5;
+    if (edge < 8) throw Error("描画精度が端末のGPU上限を超えています");
+    const parts = [];
+    for(let y=0;y<region.height;y+=edge) for(let x=0;x<region.width;x+=edge) {
+      const left=Math.max(0,x-2), top=Math.max(0,y-2);
+      parts.push({x:region.x+left,y:region.y+top,width:Math.min(region.width,x+edge+2)-left,height:Math.min(region.height,y+edge+2)-top});
+      if(parts.length>128) throw Error("必要な分割描画枚数が128を超えています");
+    }
+    return parts;
+  }
   function projector(w,h){
     const c=document.createElement("canvas");c.width=w;c.height=h;
     const gl=c.getContext("webgl",{alpha:true,premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:true});
     if(!gl)throw Error("WebGLが利用できません。PC書き出しを使用してください");
+    if(gl.drawingBufferWidth!==w || gl.drawingBufferHeight!==h){
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      c.width=c.height=1;
+      throw Error("GPUが指定サイズの描画バッファーを確保できません");
+    }
     const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
     const p=gl.createProgram();
     gl.attachShader(p,shader(gl.VERTEX_SHADER,"attribute vec3 position;attribute vec2 uv;varying vec2 tex;void main(){gl_Position=vec4(position.xy,0.,position.z);tex=uv;}"));
@@ -113,15 +141,29 @@ const DirectExport = (() => {
     const attr=(n,size,off)=>{const a=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,size,gl.FLOAT,false,20,off);};attr("position",3,0);attr("uv",2,12);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     const output=document.createElement("canvas");output.width=w;output.height=h;const ctx=output.getContext("2d");
-    return {canvas:output,maxTexture:gl.getParameter(gl.MAX_TEXTURE_SIZE),draw(src,g,sw,sh,bg,finish,opaque){
-      if(gl.isContextLost())throw Error("GPUメモリ不足により描画が停止しました");
+    function begin(){
+      if(gl.isContextLost())throw Error("GPUコンテキストを失いました");
       gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-      if(!g.empty){gl.bufferData(gl.ARRAY_BUFFER,g.vertices,gl.STREAM_DRAW);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+    }
+    function tile(src,g,sw,sh,finish){
+      gl.bufferData(gl.ARRAY_BUFFER,g.vertices,gl.STREAM_DRAW);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
       const m=/brightness\(([\d.]+)%\) saturate\(([\d.]+)%\)/.exec(finish||"");
-      gl.uniform2f(gl.getUniformLocation(p,"dim"),sw,sh);gl.uniform4f(gl.getUniformLocation(p,"region"),g.region.x,g.region.y,g.region.width,g.region.height);gl.uniform2f(gl.getUniformLocation(p,"finish"),m?+m[1]/100:1,m?+m[2]/100:1);
-      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(gl.getError()!==gl.NO_ERROR)throw Error("GPU描画エラー");}
-      ctx.clearRect(0,0,w,h);if(opaque){ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);}ctx.fillStyle=bg||"#343e60";ctx.fillRect(0,0,w,h);ctx.drawImage(c,0,0);return output;
-    },dispose(){gl.deleteTexture(texture);gl.deleteBuffer(b);gl.deleteProgram(p);gl.getExtension("WEBGL_lose_context")?.loseContext();c.width=c.height=1;output.width=output.height=1;}};
+      gl.uniform2f(gl.getUniformLocation(p,"dim"),sw,sh);
+      gl.uniform4f(gl.getUniformLocation(p,"region"),g.region.x,g.region.y,g.region.width,g.region.height);
+      gl.uniform2f(gl.getUniformLocation(p,"finish"),m?+m[1]/100:1,m?+m[2]/100:1);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR)throw Error("GPU描画エラー");
+    }
+    function end(bg,opaque){
+      ctx.clearRect(0,0,w,h);
+      if(opaque){ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);}
+      ctx.fillStyle=bg||"#343e60";ctx.fillRect(0,0,w,h);ctx.drawImage(c,0,0);
+      return output;
+    }
+    if (!ctx) { gl.getExtension("WEBGL_lose_context")?.loseContext(); throw Error("出力Canvasを確保できません"); }
+    return {canvas:output,maxTexture:Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)),
+      begin,tile,end,dispose(){gl.deleteTexture(texture);gl.deleteBuffer(b);gl.deleteProgram(p);gl.getExtension("WEBGL_lose_context")?.loseContext();c.width=c.height=1;output.width=output.height=1;}};
   }
   async function codecFor(format,w,h,fps,bitrate){
     if(typeof VideoEncoder==="undefined"||typeof VideoFrame==="undefined")throw Error("WebCodecs非対応です。PNG連番かPC書き出しを使用してください");
@@ -146,6 +188,7 @@ const DirectExport = (() => {
       if(enc.encodeQueueSize>=4)await enc.flush();if(error)throw error;
     },async finish(){await enc.flush();if(error)throw error;if(samples.length!==index)throw Error("フレーム不足が検出されました");return spec.format==="mp4"?mp4(samples,config,w,h,fps):webm(samples,spec.config.codec,w,h,fps);},close(){if(enc.state!=="closed")enc.close();}};
   }
-  return {mp4,webm,PNGZip,camera,times,geometry,projector,codecFor,encoder};
-})();
+  return {mp4,webm,PNGZip,camera,times,geometry,subregion,tiles,projector,codecFor,encoder};
+}
+const DirectExport = makeDirectExport();
 if(typeof module!=="undefined")module.exports=DirectExport;

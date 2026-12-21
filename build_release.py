@@ -12,8 +12,8 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'requirements.txt', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png',
          'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
-         'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md']
-VERSION = '1.3.0-beta.1'
+         'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs']
+VERSION = '1.3.1-beta.1'
 
 
 def script_json(value):
@@ -35,6 +35,7 @@ def standalone(root):
     source = re.sub(r'// DIRECT_EXPORT_SOURCE_BEGIN.*?// DIRECT_EXPORT_SOURCE_END',
                     lambda _: '// DIRECT_EXPORT_SOURCE_BEGIN\n' +
                     (root / 'direct-export.js').read_text() + '\n' +
+                    (root / 'export-job.js').read_text() + '\n' +
                     (root / 'direct-ui.js').read_text() + '\n// DIRECT_EXPORT_SOURCE_END', source, count=1, flags=re.S)
     source = source.replace(' data-studio-hosted="true"', '', 1)
     files = {

@@ -40,13 +40,30 @@ def main():
               const bitmap=await createImageBitmap(png.blob);const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);
               const center=Array.from(ctx.getImageData(160,120,1,1).data),corner=Array.from(ctx.getImageData(0,0,1,1).data);
               const inter=await runDirectExport({...o,frames:[0,1/24],interactive:true,p:{...p,html:`<!doctype html><style>html,body{margin:0;background:red;height:100%}</style><button id="b" onclick="document.body.style.background=\'blue\'">click</button>`,studio:{...p.studio,interaction:{version:1,events:[{time:0,type:'click',selector:'#b'}]}}}}, {cancelled:false},()=>{});
+              const archive = await runDirectExport({...o,frames:Array.from({length:120},(_,i)=>i/30),
+                fps:30,p:{...p,keys:[{t:0,cam}]}}, {cancelled:false},()=>{});
+              const db=await openExportCheckpoints();
+              const options={...o,frames:[0,1/24,2/24],p:{...p,keys:[{t:0,cam}]}};
+              const manifest={id:'test',count:0,bytes:0,options};
+              let paused=new ExportJob(()=>{},3);
+              const first=exportCheckpoint(db,'test',manifest,paused.signal);
+              const write=first.write.bind(first);
+              first.write=async (...args) => { await write(...args); if(first.manifest.count===1) setTimeout(()=>paused.stop(),0); };
+              try { await runDirectExport(options,paused,()=>{},first); } catch (error) { if (!paused.cancelled) throw error; }
+              const saved=await exportTransaction(db,'readonly',store=>store.get('test'));
+              if(saved.count!==1)throw Error('Checkpoint cancellation count '+saved.count);
+              const resumed=new ExportJob(()=>{},3);
+              const resumedStore=exportCheckpoint(db,'test',saved,resumed.signal);
+              const resumedResult=await runDirectExport(options,resumed,()=>{},resumedStore);
+              await resumedStore.remove();
+              db.close();
               let video=null;
               try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
-              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,video};
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,video,archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
             }""")
             assert results["center"][:3]==[255,0,0],results["center"]
             assert results["corner"][:3]==[0,255,0],results["corner"]
-            for key,n in [("zip",3),("inter",2)]:
+            for key,n in [("zip",3),("inter",2),("archive",120),("resumed",3)]:
                 with zipfile.ZipFile(io.BytesIO(bytes(results[key]))) as z:
                     assert z.testzip() is None
                     assert len(z.namelist())==n

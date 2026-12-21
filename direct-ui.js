@@ -15,9 +15,10 @@ function exportDialogTabs(){
   <div class="row"><label>範囲<select id="directRange"><option value="all">映像全体</option><option value="range">IN〜OUT</option></select></label>
   <label>動画品質<select id="directBitrate"><option value="auto">解像度・FPSに合わせる</option><option value="16">16 Mbps</option><option value="32">32 Mbps</option><option value="60">60 Mbps</option></select></label>
   <label>描画精度<select id="directSS"><option value="1">出力解像度に最適化</option><option value="1.5">1.5倍</option><option value="2">2倍（高負荷）</option></select></label></div>
+  <label>処理方式<select id="directMode"><option value="stable">安定優先（途中保存）</option><option value="fast">高速優先</option></select></label>
   <label><input type="checkbox" id="directInteractive"> HTML操作の記録を反映（Beta）</label>
   <p id="directEstimate" role="status"></p><small id="directWarning"></small>
-  <div class="row"><button id="directStart" class="primary">書き出し開始</button><button id="directCancel" disabled>中止</button></div>
+  <div class="row"><button id="directStart" class="primary">書き出し開始</button><button id="directResume" hidden>前回の続き</button><button id="directPause" disabled>一時停止</button><button id="directCancel" disabled>中止</button></div>
   <progress id="directProgress" max="1" value="0" style="width:100%"></progress><p id="directStatus" role="status"></p><div id="directResult" class="row"></div>
   </div><small>再描画方式ではHTMLのCSS表現に一部制約があります。完全なブラウザ描画・特殊な映像形式はPCタブで利用してください。</small>`;
   direct.style.minWidth="0";direct.querySelectorAll("label").forEach(l=>{l.style.cssText="display:flex;flex-direction:column;flex:1;min-width:100px;gap:4px";});
@@ -28,6 +29,20 @@ function exportDialogTabs(){
     nativeTab.setAttribute("aria-selected",String(on));pcTab.setAttribute("aria-selected",String(!on));for(const b of pcFoot)on?b.remove():foot.prepend(b);}
   switchTab(true);
   $("directInteractive").checked=!!extra.interaction;
+  const checkpointKey = "project:" + active;
+  const resumeButton = $("directResume");
+  async function refreshCheckpoint() {
+    let db;
+    try {
+      db = await deadline(openExportCheckpoints(), 4000, "一時保存の確認がタイムアウトしました");
+      const saved = await deadline(exportTransaction(db, "readonly", store => store.get(checkpointKey)), 4000, "確認タイムアウト");
+      if (resumeButton.isConnected && !directJob) {
+        resumeButton.hidden = !saved?.count;
+        resumeButton.textContent = saved?.count ? "前回の続き（" + saved.count + "フレーム保存済み）" : "前回の続き";
+      }
+    } catch {} finally { db?.close(); }
+  }
+  refreshCheckpoint();
   function options(){
     const p=copy(projectData()),format=$("directFormat").value,short=$("directSize").value;
     let w=p.output.width,h=p.output.height;
@@ -43,25 +58,118 @@ function exportDialogTabs(){
     $("directRange").disabled=o.format==="png";$("directBitrate").disabled=!video;
   }catch(e){$("directEstimate").textContent=e.message;}}
   direct.addEventListener("change",estimate);estimate();
-  $("directCancel").onclick=()=>{if(directJob)directJob.cancelled=true;};
-  $("directStart").onclick=async()=>{
-    if(directJob)return;
-    let job={cancelled:false};directJob=job;const result=$("directResult"),status=$("directStatus"),progress=$("directProgress");
-    const controls=[...direct.querySelectorAll("select,input,#directStart")];controls.forEach(x=>x.disabled=true);$("directCancel").disabled=false;
-    result.replaceChildren();progress.value=0;
-    try{const o=options();const out=await runDirectExport(o,job,(i,n,msg)=>{status.textContent=msg||i+" / "+n+" フレーム";progress.value=i/n;});
-      if(job.cancelled)throw Error("中止しました");
-      const name=(o.p.studio?.name||"motion").replace(/[\\/:*?"<>|]/g,"_")+"."+out.ext;
-      const save=btn("保存",()=>download(out.blob,name),"primary");result.append(save);
-      if(navigator.share&&typeof File!=="undefined"){const f=new File([out.blob],name,{type:out.blob.type});if(navigator.canShare?.({files:[f]}))result.append(btn("共有 / ファイルに保存",()=>navigator.share({files:[f]}).catch(e=>{if(e.name!=="AbortError")status.textContent=e.message;})));}
-      status.textContent="書き出し完了 · "+(out.blob.size/1e6).toFixed(2)+" MB · "+o.frames.length+" フレーム";progress.value=1;
-    }catch(e){status.textContent=job.cancelled?"中止しました":e.message;progress.value=0;}
-    finally{directJob=null;controls.forEach(x=>x.disabled=false);$("directCancel").disabled=true;estimate();}
-  };
+  $("directCancel").onclick = () => directJob?.stop();
+  $("directPause").onclick = () => directJob?.stop("一時停止しました");
+  $("directStart").onclick = () => start(false);
+  resumeButton.onclick = () => start(true);
+  async function start(resume) {
+    if (directJob) return;
+    let requested;
+    try { requested = options(); }
+    catch (error) { $("directStatus").textContent = error.message; return; }
+    const result = $("directResult"), status = $("directStatus"), progress = $("directProgress");
+    const job = new ExportJob((i,n,msg) => {
+      status.textContent = msg || i + " / " + n + " フレーム";
+      progress.value = i / n;
+    }, requested.frames.length);
+    directJob = job;
+    const controls = [...direct.querySelectorAll("select,input,#directStart,#directResume")];
+    controls.forEach(control => control.disabled = true);
+    $("directCancel").disabled = false;
+    result.replaceChildren();
+    progress.value = 0;
+    let db, checkpoint, output;
+    let selected = requested;
+    const resumable = resume || ($("directMode").value === "stable" && !["recorder","png"].includes(requested.format));
+    async function execute() {
+      if (resumable) {
+        try {
+          db = await job.step("一時保存領域の確認", null, 5000, openExportCheckpoints, value => value.close());
+        } catch (error) {
+          job.check();
+          if (resume) throw error;
+          job.note("一時保存", null, "unavailable");
+          status.textContent = "一時保存を利用できないため、この書き出しは再開できません";
+        }
+        if (db) {
+          let saved = await job.step("前回の書き出し確認", null, 5000,
+            () => exportTransaction(db, "readonly", store => store.get(checkpointKey), job.signal));
+          if (resume) {
+            if (!saved) throw Error("再開できるデータがありません");
+            selected = saved.options;
+            job.frames = selected.frames.length;
+          } else {
+            if (saved?.count && !confirm("前回の一時保存を削除して、新しく書き出しますか？")) {
+              throw Error("一時保存を保持しました。「前回の続き」から再開できます");
+            }
+            if (saved) await job.step("前回の一時保存を削除", null, 10000, () => removeExportCheckpoint(db, checkpointKey, saved.id));
+            saved = {id:Date.now() + "-" + Math.random().toString(36).slice(2), count:0, bytes:0, options:selected};
+          }
+          checkpoint = exportCheckpoint(db, checkpointKey, saved, job.signal);
+          $("directPause").disabled = false;
+          try {
+            const capacity = await job.step("保存容量の確認",null,3000,() => navigator.storage?.estimate?.());
+            if (capacity?.quota && capacity.quota <= capacity.usage) throw Error("一時保存領域に空きがありません");
+          } catch (error) {
+            job.check();
+            if (/空きがありません/.test(error.message)) throw error;
+          }
+        }
+      }
+      output = await runDirectExport(selected, job, job.report, checkpoint);
+      job.check();
+
+    }
+    try {
+      if (resumable && navigator.locks?.request) {
+        await navigator.locks.request("motion-export-" + checkpointKey, {ifAvailable:true}, lock => {
+          if (!lock) throw Error("同じプロジェクトを書き出している別のタブを閉じてください");
+          return execute();
+        });
+      } else await execute();
+      const name = (selected.p.studio?.name || "motion").replace(/[\\/:*?"<>|]/g, "_") + "." + output.ext;
+      result.append(btn("保存", () => download(output.blob, name), "primary"));
+      if (navigator.share && typeof File !== "undefined") {
+        const file = new File([output.blob], name, {type:output.blob.type});
+        try {
+          if (navigator.canShare?.({files:[file]})) result.append(btn("共有 / ファイルに保存", () => navigator.share({files:[file]}).catch(error => {
+            if (error.name !== "AbortError") status.textContent = error.message;
+          })));
+        } catch {}
+      }
+      if (checkpoint) result.append(btn("一時データを削除", async event => {
+        const button = event.currentTarget;
+        const storage = await deadline(openExportCheckpoints(),5000,"一時保存領域が応答しません");
+        try {
+          await deadline(removeExportCheckpoint(storage,checkpointKey,checkpoint.manifest.id),10000,"一時データの削除がタイムアウトしました");
+          button?.remove();
+          refreshCheckpoint();
+        } finally { storage.close(); }
+      }));
+      status.textContent = "書き出し完了 · " + (output.blob.size / 1e6).toFixed(2) + " MB"
+        + (selected.format === "recorder" ? "（簡易録画）" : " · " + selected.frames.length + " フレーム")
+        + (resumable && !checkpoint ? "（途中保存なし）" : "");
+      progress.value = 1;
+    } catch (error) {
+      status.textContent = (job.cancelled ? job.signal.reason.message : error.message)
+        + (checkpoint?.manifest.count ? " · " + checkpoint.manifest.count + "フレーム保存済み" : "");
+      const detail = {version:1, settings:{format:selected.format,width:selected.w,height:selected.h,fps:selected.fps,ss:selected.ss,
+        interactive:selected.interactive}, frames:job.frames, completed:job.done, saved:job.saved, events:job.log};
+      result.append(btn("診断ログを保存", () => download(new Blob([JSON.stringify(detail,null,2)], {type:"application/json"}), "motion-export-log.json")));
+    } finally {
+      db?.close();
+      directJob = null;
+      controls.forEach(control => control.disabled = false);
+      $("directCancel").disabled = true;
+      $("directPause").disabled = true;
+      estimate();
+      refreshCheckpoint();
+    }
+  }
 }
 exportDialog=exportDialogTabs;
 const directDismiss=dismiss;
-dismiss=function(fromBack=false){if(directJob){directJob.cancelled=true;if(fromBack)rearm();return;}return directDismiss(fromBack);};
+dismiss=function(fromBack=false){if(directJob){directJob.stop();if(fromBack)rearm();return;}return directDismiss(fromBack);};
 function directCheck(job){if(job.cancelled)throw Error("中止しました");}
 async function directFrame(docFrame,source){
   await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{docFrame.onload=null;reject(Error("書き出し用HTMLの読み込みがタイムアウトしました"));},15000);
@@ -81,57 +189,128 @@ function directSource(html){
   const p=d.createElement("meta");p.httpEquiv="Content-Security-Policy";p.content="default-src 'none'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'";
   d.head.prepend(p);return "<!doctype html>"+d.documentElement.outerHTML;
 }
-async function runDirectExport(o,job,report){
+async function runDirectExport(o,job,report,checkpoint){
+  // Browser regression callers may provide only a progress callback.
+  if (!(job instanceof ExportJob)) {
+    const original = job;
+    job = new ExportJob(report, o.frames.length);
+    if (original.cancelled) job.stop();
+  }
   const {p,w,h,fps,frames,ss,interactive,format,bitrate}=o,video=["auto","mp4","webm"].includes(format),record=format==="recorder";
   if(!(w>=16&&h>=16&&w<=8192&&h<=8192&&w*h<=16777216))throw Error("出力寸法が端末向けの上限を超えています");
   if((video||record)&&(w%2||h%2))throw Error("動画の幅・高さは偶数にしてください");
   if(document.visibilityState==="hidden")throw Error("書き出し中はこの画面を表示してください");
   const sw=p.studio?.webW||960,sh=p.studio?.webH||540,mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform)),budget=mobile?160*1024*1024:512*1024*1024,pixels=mobile?12582912:33554432;
   if(video&&bitrate*frames.length/fps/8>budget*.8)throw Error("推定出力が端末のメモリ上限を超えます。IN〜OUTで分割してください");
-  let spec,enc,projection,iframe,bridge,bridgeListener,rec,stream,recDone,recChunks=[],recBytes=0,recError,wake,visibility;
-  const zip=format==="zip"?new DirectExport.PNGZip():null;
+  let spec,enc,worker,projection,iframe,bridge,bridgeListener,rec,stream,recDone,recChunks=[],recBytes=0,recError,wake,visibility;
+  const savedCount = checkpoint?.manifest.count || 0;
+  job.saved = job.done = savedCount;
+  const step = (stage,index,ms,operation,dispose) => job.step(stage,index === null ? null : index+1,ms,operation,dispose);
+  const releaseCanvas = canvas => { if (canvas) canvas.width = canvas.height = 1; };
+  let zip, zipBytes = 0;
   let blob,cache;
   try{
-    if(video){report(0,frames.length,"動画エンコーダーを確認しています…");spec=await DirectExport.codecFor(format,w,h,fps,bitrate);enc=DirectExport.encoder(spec,w,h,fps,budget);}
-    projection=DirectExport.projector(w,h);
+    visibility = () => { if (document.hidden) job.stop("画面が切り替わったため停止しました"); };
+    document.addEventListener("visibilitychange", visibility);
+    // A wake lock is optional. A browser that never resolves it cannot block export.
+    try {
+      Promise.resolve(navigator.wakeLock?.request("screen")).then(lock => {
+        if (!visibility || job.cancelled) return lock?.release();
+        wake = lock;
+      }).catch(() => {});
+    } catch {}
+    if (video) {
+      spec = await step("動画形式の確認",null,15000,() => DirectExport.codecFor(format,w,h,fps,bitrate));
+      await step("エンコーダー試験",null,20000,async signal => {
+        const test = DirectExport.encoder(spec,w,h,fps,budget);
+        const close = () => test.close();
+        signal.addEventListener("abort",close,{once:true});
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        try {
+          canvas.getContext("2d").fillRect(0,0,w,h);
+          await test.add(canvas);
+          await test.finish();
+        } finally { signal.removeEventListener("abort",close); close(); releaseCanvas(canvas); }
+      });
+    }
+    if ((video || format === "zip") && typeof Worker === "function") {
+      try {
+        worker = createExportWorker();
+        await step("書き出しWorkerの起動",null,5000,() => video ? worker.send("video",[spec,w,h,fps,budget]) : worker.send("zip"));
+      } catch (error) {
+        worker?.close();
+        worker = null;
+        job.check();
+        job.note("書き出しWorker",null,"main-thread-fallback");
+      }
+    }
+    if (!worker && video) enc = DirectExport.encoder(spec,w,h,fps,budget);
+    if (!worker && format === "zip") zip = new DirectExport.PNGZip();
+    projection = DirectExport.projector(w,h);
     if(w>projection.maxTexture||h>projection.maxTexture)throw Error("端末のGPUが指定解像度に対応していません");
-    iframe=document.createElement("iframe");iframe.setAttribute("sandbox","allow-same-origin");iframe.style.cssText=`position:fixed;left:-${sw+100}px;top:0;width:${sw}px;height:${sh}px;border:0;pointer-events:none`;document.body.append(iframe);
+    const frameStyle = `position:fixed;left:0;top:0;width:${sw}px;height:${sh}px;border:0;opacity:0;pointer-events:none`;
+    function captureFrame() {
+      iframe = document.createElement("iframe");
+      iframe.setAttribute("sandbox","allow-same-origin");
+      iframe.setAttribute("aria-hidden","true");
+      iframe.tabIndex = -1;
+      iframe.style.cssText = frameStyle;
+      document.body.append(iframe);
+    }
+    captureFrame();
+    // Validate geometry before any lengthy rendering or checkpoint writes.
+    for (const time of frames) DirectExport.geometry(w,h,sw,sh,DirectExport.camera(p,time));
     const parsed=new DOMParser().parseFromString(p.html,"text/html");
     const external=[...parsed.querySelectorAll('img[src],link[rel~="stylesheet"][href]')].filter(n=>! /^(data:|blob:|#)/i.test(n.getAttribute("src")||n.getAttribute("href")||""));
     if(external.length)throw Error("外部画像・CSSが "+external.length+" 件あります。HTMLに埋め込んでから書き出してください");
-    let doc,prev="",eventIndex=0,pending,ready,bridgeError="";
+    let doc,prev=directSource(p.html),eventIndex=0,pending,ready,bridgeError="";
     const events=interactive?(p.studio?.interaction?.events||[]):[];
     if(interactive){
       bridge=document.createElement("iframe");bridge.sandbox="allow-scripts";bridge.style.cssText=iframe.style.cssText;document.body.append(bridge);
       bridgeListener=e=>{if(e.source!==bridge.contentWindow||e.data?.motionInteraction!==1)return;const data=e.data;if(data.runtimeError||data.error){bridgeError=data.runtimeError||data.error;pending?.reject(Error(bridgeError));}if(data.ready)ready?.();if(data.snapshot&&pending){pending.resolve(data.snapshot);pending=null;}};
       addEventListener("message",bridgeListener);
-      await deadline(new Promise(r=>{ready=r;bridge.srcdoc=interactionDocument(p.html);}),10000,"HTML操作の初期化タイムアウト");
-    }else doc=await directFrame(iframe,directSource(p.html));
-    visibility=()=>{if(document.hidden)job.cancelled=true;};document.addEventListener("visibilitychange",visibility);
-    try{wake=await navigator.wakeLock?.request("screen");}catch{}
+      await step("HTML操作の初期化",null,10000,() => new Promise(r=>{ready=r;bridge.srcdoc=interactionDocument(p.html);}));
+    } else if (savedCount < frames.length) {
+      doc = await step("HTMLと素材の読み込み",null,40000,() => directFrame(iframe,prev));
+    }
     if(record){if(!projection.canvas.captureStream||typeof MediaRecorder==="undefined")throw Error("簡易録画に非対応です");
       stream=projection.canvas.captureStream(fps);const mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/mp4"].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error("録画形式に非対応です");
       rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:bitrate});
-      rec.ondataavailable=e=>{recBytes+=e.data.size;if(recBytes>budget){recError=Error("出力メモリ上限に達しました");job.cancelled=true;}else if(e.data.size)recChunks.push(e.data);};
+      rec.ondataavailable=e=>{recBytes+=e.data.size;if(recBytes>budget){recError=Error("出力メモリ上限に達しました");job.stop(recError.message);}else if(e.data.size)recChunks.push(e.data);};
       recDone=new Promise(resolve=>{rec.onstop=resolve;rec.onerror=e=>{recError=e.error||Error("録画エラー");resolve();};});
     }
-    for(let i=0;i<frames.length;i++){
-      directCheck(job);const time=frames[i];report(i,frames.length,"描画中 "+(i+1)+" / "+frames.length);
-      if(interactive){
-        if(bridgeError)throw Error("HTML操作: "+bridgeError);
-        while(eventIndex<events.length&&events[eventIndex].time<=time+1e-8)bridge.contentWindow.postMessage({command:"apply",event:events[eventIndex++]},"*");
-        const snap=await deadline(new Promise((resolve,reject)=>{pending={resolve,reject};bridge.contentWindow.postMessage({command:"snapshot"},"*");}),10000,"HTML操作のスナップショットがタイムアウトしました");
-        if(snap!==prev){doc=await directFrame(iframe,directSource(snap));prev=snap;}
-      }
+    async function encodeFrame(canvas, index) {
+      await step("動画エンコード",index,30000,() => {
+        if (!worker) return enc.add(canvas);
+        const frame = new VideoFrame(canvas, {timestamp:Math.round(index * 1e6 / fps)});
+        return worker.send("encode",[frame],[frame]).finally(() => frame.close());
+      });
+    }
+    async function appendPng(png, index) {
+      if (zipBytes + png.size > budget) throw Error("PNG連番が出力上限に達しました。IN〜OUTで分割してください");
+      const name = "frame_" + String(index).padStart(6,"0") + ".png";
+      zipBytes = await step("PNG連番に追加",index,30000,async () => {
+        if (worker) return worker.send("append",[name,png]);
+        await zip.add(name,png);
+        return zip.offset;
+      });
+    }
+    async function renderFrame(i) {
+      const time=frames[i];
+      job.show("アニメーション評価",i+1);
       applyMotion(doc,p.tracks||[],time);applyActions(doc,p.actions||[],time);
       await Promise.resolve();directCheck(job);
       const g=DirectExport.geometry(w,h,sw,sh,DirectExport.camera(p,time));
-      let source;
-      if(!g.empty){
-        const scale=Math.max(1,g.density*ss),r=g.region,tw=Math.ceil(r.width*scale),th=Math.ceil(r.height*scale);
-        if(tw>projection.maxTexture||th>projection.maxTexture||tw*th>pixels)throw Error("フレーム "+(i+1)+": 高精細描画が端末のメモリ上限を超えます。精度・解像度を下げるかPCで書き出してください");
+      projection.begin();
+      if (g.empty) return projection.end(p.bg,video||record);
+      const scale = Math.max(1,g.density*ss);
+      const regions = DirectExport.tiles(g.region,scale,projection.maxTexture,pixels);
+      for (const r of regions) {
+        let source;
         const animations=doc.getAnimations?.()||[];
-        const staticScene=!interactive&&!animations.length&&!(p.actions||[]).length&&!(p.tracks||[]).length;
+        const staticScene=regions.length===1&&!interactive&&!animations.length&&!(p.actions||[]).length&&!(p.tracks||[]).length;
         const key=[r.x,r.y,r.width,r.height].join(",");
         if(staticScene&&cache?.key===key&&cache.scale>=scale)source=cache.source;
         else{
@@ -149,25 +328,125 @@ async function runDirectExport(o,job,report){
             }
           }
           try{
-            source=await html2canvas(doc.documentElement,{scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
-              onclone(clone){for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,v,"important");}}});
+            source=await step("HTMLの描画",i,60000,() => html2canvas(doc.documentElement,{scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
+              onclone(clone){for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,v,"important");}}}),releaseCanvas);
           }finally{for(const target of marked){const old=frozen.get(target).old;old===null?target.removeAttribute("data-ms-export-node"):target.setAttribute("data-ms-export-node",old);}}
           if(staticScene)cache={key,scale,source};
         }
+        try {
+          await step("GPU合成",i,30000,() => projection.tile(source,regions.length===1 ? g : DirectExport.subregion(g,r),sw,sh,p.studio?.finish));
+        } finally { if (source && source !== cache?.source) releaseCanvas(source); }
       }
-      directCheck(job);const c=projection.draw(source,g,sw,sh,p.bg,p.studio?.finish,video||record);if(source&&source!==cache?.source)source.width=source.height=1;
-      if(video)await enc.add(c);
-      else if(record){if(i===0)rec.start(1000);await new Promise(r=>setTimeout(r,1000/fps));}
-      else{const png=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error("PNG生成に失敗しました")),"image/png"));
-        if(zip){if(zip.offset+png.size>budget)throw Error("PNG連番がメモリ上限に達しました。IN〜OUTで分割してください");await zip.add("frame_"+String(i).padStart(6,"0")+".png",png);}else blob=png;}
-      report(i+1,frames.length);await new Promise(r=>setTimeout(r,0));
+      return projection.end(p.bg,video||record);
     }
-    directCheck(job);report(frames.length,frames.length,"ファイルを組み立てています…");
-    if(video){blob=await enc.finish();return {blob,ext:spec.format};}
-    if(record){rec.stop();await recDone;if(recError)throw recError;blob=new Blob(recChunks,{type:rec.mimeType});return {blob,ext:rec.mimeType.includes("mp4")?"mp4":"webm"};}
-    return {blob:zip?zip.finish():blob,ext:zip?"zip":"png"};
-  }finally{
-    if(rec&&rec.state!=="inactive")rec.stop();stream?.getTracks().forEach(x=>x.stop());enc?.close();if(cache)cache.source.width=cache.source.height=1;projection?.dispose();iframe?.remove();bridge?.remove();
-    if(bridgeListener)removeEventListener("message",bridgeListener);if(visibility)document.removeEventListener("visibilitychange",visibility);try{await wake?.release();}catch{}
+    for (let i=savedCount; i<frames.length; i++) {
+      job.check();
+      if (interactive) {
+        if (bridgeError) throw Error("HTML操作: " + bridgeError);
+        while (eventIndex < events.length && events[eventIndex].time <= frames[i] + 1e-8) {
+          bridge.contentWindow.postMessage({command:"apply",event:events[eventIndex++]},"*");
+        }
+        const snap = await step("HTML操作の再生",i,10000,() => new Promise((resolve,reject) => {
+          pending={resolve,reject};
+          bridge.contentWindow.postMessage({command:"snapshot"},"*");
+        }));
+        const source = directSource(snap);
+        if (!doc || source !== prev) {
+          prev = source;
+          doc = await step("操作後の素材読み込み",i,40000,() => directFrame(iframe,prev));
+        }
+      }
+      let canvas;
+      try { canvas = await renderFrame(i); }
+      catch (error) {
+        job.check();
+        if (error.code !== "EXPORT_TIMEOUT" && !/GPU/.test(error.message)) throw error;
+        if (record) throw error;
+        job.note("描画の復旧",i+1,"retry");
+        if (cache) { releaseCanvas(cache.source); cache = null; }
+        // Tear down first so a late html2canvas clone cannot affect the retry.
+        iframe.remove();
+        projection.dispose();
+        projection = DirectExport.projector(w,h);
+        captureFrame();
+        doc = await step("描画環境の再構築",i,40000,() => directFrame(iframe,prev));
+        canvas = await renderFrame(i);
+      }
+      if (video && !checkpoint) await encodeFrame(canvas,i);
+      else if (record) {
+        if(i===0)rec.start(1000);
+        await step("簡易録画",i,5000,() => new Promise(r=>setTimeout(r,1000/fps)));
+        if(recError) throw recError;
+      } else {
+        const png = await step("PNG変換",i,30000,() => new Promise((resolve,reject) => {
+          canvas.toBlob(value => value?.size ? resolve(value) : reject(Error("PNG生成に失敗しました")),"image/png");
+        }));
+        if (checkpoint) {
+          // Limit persisted data per export even when the browser reports a much higher quota.
+          if (checkpoint.manifest.bytes + png.size > 1024 * 1024 * 1024) throw Error("途中保存の1 GB上限に達しました。短い範囲で書き出してください");
+          await step("フレームの一時保存",i,15000,signal => checkpoint.write(i,png,signal));
+          job.saved = checkpoint.manifest.count;
+        } else if (zip || worker) await appendPng(png,i);
+        else blob = png;
+      }
+      job.done = i + 1;
+      job.show(checkpoint ? "フレーム保存済み" : video ? "エンコーダーに送信済み" : "フレーム処理済み");
+      await new Promise(resolve => setTimeout(resolve,0));
+    }
+    if (checkpoint) {
+      // Release the renderer before decoding saved PNGs or assembling the archive.
+      iframe.remove();
+      if (cache) { releaseCanvas(cache.source); cache = null; }
+      projection.dispose();
+      projection = null;
+      let canvas;
+      try {
+        if (video) {
+          canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+        }
+        for (let i=0; i<frames.length; i++) {
+          const png = await step("保存済みフレームの読み込み",i,10000,signal => checkpoint.read(i,signal));
+          if (!png?.size) throw Error("保存済みフレームが見つかりません（" + (i+1) + "）");
+          if (video) {
+            const bitmap = await step("保存済みPNGの復元",i,15000,() => createImageBitmap(png),value => value.close());
+            try { canvas.getContext("2d").drawImage(bitmap,0,0); }
+            finally { bitmap.close(); }
+            await encodeFrame(canvas,i);
+          } else await appendPng(png,i);
+        }
+      } finally { releaseCanvas(canvas); }
+    }
+    job.check();
+    if(video){
+      blob=await step("動画の確定",null,30000,() => worker ? worker.send("finish") : enc.finish());
+      return {blob,ext:spec.format};
+    }
+    if(record){
+      rec.stop();
+      await step("簡易録画の確定",null,15000,() => recDone);
+      if(recError)throw recError;
+      blob=new Blob(recChunks,{type:rec.mimeType});
+      if(!blob.size)throw Error("簡易録画のデータがありません");
+      return {blob,ext:rec.mimeType.includes("mp4")?"mp4":"webm"};
+    }
+    if (format === "zip") blob=await step("ZIPの確定",null,30000,() => worker ? worker.send("finish") : zip.finish());
+    return {blob,ext:format};
+
+  } finally {
+    if (visibility) {
+      document.removeEventListener("visibilitychange",visibility);
+      visibility = null;
+    }
+    if (bridgeListener) removeEventListener("message",bridgeListener);
+    // Each resource is independently released even after a device or codec error.
+    for (const dispose of [
+      () => { if (rec && rec.state !== "inactive") rec.stop(); },
+      () => stream?.getTracks().forEach(track => track.stop()),
+      () => worker?.close(), () => enc?.close(),
+      () => releaseCanvas(cache?.source), () => projection?.dispose(),
+      () => iframe?.remove(), () => bridge?.remove(),
+      () => wake?.release().catch(() => {})
+    ]) { try { dispose(); } catch {} }
   }
 }
