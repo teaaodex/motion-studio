@@ -18,6 +18,15 @@ assert.match(bundled.files['render.py'], /playwright/);
 const shell = data(html, 'studio-shell-data');
 const template = Buffer.from(shell, 'base64').toString('utf8');
 assert.equal(data(template, 'studio-shell-data'), '');
+const releaseVersion = fs.readFileSync('build_release.py', 'utf8').match(/^VERSION = '([^']+)'/m)[1];
+const expectedTitle = 'HTML Motion Studio v' + releaseVersion;
+for (const page of [html, template]) {
+  assert(page.includes('<title>' + expectedTitle + '</title>'));
+  const labels = [...page.matchAll(/<span data-studio-version>([^<]+)<\/span>/g)];
+  assert.deepEqual(labels.map(match => match[1]), ['v' + releaseVersion, 'v' + releaseVersion]);
+}
+assert.equal(JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8')).name, expectedTitle);
+
 assert.equal(data(template, 'studio-portable-data'), null);
 assert.ok(!template.includes(' data-studio-hosted="true"'));
 assert.ok(!/<link[^>]+href="manifest\.webmanifest"/.test(template));

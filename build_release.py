@@ -14,6 +14,7 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs']
 VERSION = '1.3.1-beta.2'
+APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
 def script_json(value):
@@ -37,6 +38,11 @@ def standalone(root):
                     (root / 'direct-export.js').read_text() + '\n' +
                     (root / 'export-job.js').read_text() + '\n' +
                     (root / 'direct-ui.js').read_text() + '\n// DIRECT_EXPORT_SOURCE_END', source, count=1, flags=re.S)
+    source, titles = re.subn(r'<title>[^<]*</title>', f'<title>{APP_TITLE}</title>', source, count=1)
+    source, labels = re.subn(r'<span data-studio-version>[^<]*</span>',
+                             f'<span data-studio-version>v{VERSION}</span>', source)
+    if titles != 1 or labels != 2:
+        raise ValueError('Expected an app title and two app version labels')
     source = source.replace(' data-studio-hosted="true"', '', 1)
     files = {
         'projects': {
@@ -75,13 +81,19 @@ def main():
         commit = None
     html = standalone(root)
     hosted = html.replace('<html ', '<html data-studio-hosted="true" ', 1)
+    pwa_path = root / 'manifest.webmanifest'
+    pwa = json.loads(pwa_path.read_text(encoding='utf-8'))
+    pwa['name'] = APP_TITLE
+    pwa_bytes = (json.dumps(pwa, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
     if args.update_index:
         (root / 'index.html').write_text(hosted, encoding='utf-8')
+        pwa_path.write_bytes(pwa_bytes)
     prefix = 'HTML_Motion_Studio_v' + VERSION
     standalone_bytes = html.encode('utf-8')
     (args.out / (prefix + '.html')).write_bytes(standalone_bytes)
     package = {f: (root / f).read_bytes() for f in FILES if f != 'index.html'}
     package['index.html'] = hosted.encode('utf-8')
+    package['manifest.webmanifest'] = pwa_bytes
     manifest = {
         'version': VERSION, 'commit': commit,
         'standalone_sha256': hashlib.sha256(standalone_bytes).hexdigest(),
