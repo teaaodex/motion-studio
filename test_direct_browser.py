@@ -57,12 +57,19 @@ def main():
               const resumedResult=await runDirectExport(options,resumed,()=>{},resumedStore);
               await resumedStore.remove();
               db.close();
+              const modern=await runDirectExport({...o,format:'png',frames:[0],p:{...p,
+                html:'<!doctype html><style>html,body{margin:0;height:100%;background:oklch(50% .2 250)}body::before{content:"";color:color(display-p3 0 1 0)}</style>'}},
+                {cancelled:false},()=>{});
+              const adjusted=await createImageBitmap(modern.blob);ctx.drawImage(adjusted,0,0);
+              const modernPixel=Array.from(ctx.getImageData(160,120,1,1).data);
+              adjusted.close();
               let video=null;
               try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
-              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,video,archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,video,archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
             }""")
             assert results["center"][:3]==[255,0,0],results["center"]
             assert results["corner"][:3]==[0,255,0],results["corner"]
+            assert results["modernPixel"][2]>100 and results["modernPixel"][0]<80,results["modernPixel"]
             for key,n in [("zip",3),("inter",2),("archive",120),("resumed",3)]:
                 with zipfile.ZipFile(io.BytesIO(bytes(results[key]))) as z:
                     assert z.testzip() is None

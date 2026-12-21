@@ -14,8 +14,10 @@ class ExportJob {
   set cancelled(value) { if (value) this.stop(); }
   stop(reason = "中止しました") { this.controller.abort(Error(reason)); }
   check() { if (this.cancelled) throw this.signal.reason; }
-  note(stage, frame, detail) {
-    this.log.push({stage, frame, detail, elapsedMs: Date.now() - this.started});
+  note(stage, frame, detail, message) {
+    const event = {stage, frame, detail, elapsedMs: Date.now() - this.started};
+    if (message) event.message = String(message).replace(/(?:https?:|data:|blob:|file:)[^\s"'<>]+/gi,"[resource]").slice(0,350);
+    this.log.push(event);
     if (this.log.length > 160) this.log.shift();
   }
   show(stage, frame = null) {
@@ -56,7 +58,7 @@ class ExportJob {
       this.note(stage, frame, "ok");
       return value;
     } catch (error) {
-      this.note(stage, frame, error.code || error.name || "error");
+      this.note(stage, frame, error?.code || error?.name || "error", error?.message || error);
       throw error;
     } finally {
       clearTimeout(timer);

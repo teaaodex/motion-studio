@@ -31,7 +31,7 @@ const engine = require("./direct-export.js");
 
 // Exercise the production export loop with browser surfaces stubbed. A never-resolving
 // first capture must be discarded and retried, and the archive must contain 120 entries.
-async function testExportLoop() {
+async function testExportLoop(firstCapture) {
   const vm = require("node:vm");
   const fs = require("node:fs");
   const source = fs.readFileSync("direct-ui.js","utf8");
@@ -58,7 +58,7 @@ async function testExportLoop() {
         return {toBlob(resolve){resolve(new Blob(["frame"]));}};
       },dispose(){disposed++;}};
     }},
-    html2canvas(){return ++captures===1 ? new Promise(() => {}) : Promise.resolve({width:32,height:32});},
+    html2canvas(){return ++captures===1 ? firstCapture() : Promise.resolve({width:32,height:32});},
     applyMotion(){},applyActions(){},exportDialog(){},dismiss(){},
     deadline(promise){return promise;}
   });
@@ -84,4 +84,4 @@ async function testExportLoop() {
   assert.equal(archive.readUInt16LE(archive.length-12),120);
   console.log("Injected first-frame stall recovered, 120 ZIP entries verified");
 }
-testExportLoop().catch(error => { console.error(error); process.exitCode=1; });
+testExportLoop(() => new Promise(() => {})).then(() => testExportLoop(() => Promise.reject(Error("Canvas allocation failed")))).catch(error => { console.error(error); process.exitCode=1; });

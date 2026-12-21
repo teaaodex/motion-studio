@@ -153,7 +153,7 @@ function exportDialogTabs(){
     } catch (error) {
       status.textContent = (job.cancelled ? job.signal.reason.message : error.message)
         + (checkpoint?.manifest.count ? " · " + checkpoint.manifest.count + "フレーム保存済み" : "");
-      const detail = {version:1, settings:{format:selected.format,width:selected.w,height:selected.h,fps:selected.fps,ss:selected.ss,
+      const detail = {version:2, settings:{format:selected.format,width:selected.w,height:selected.h,fps:selected.fps,ss:selected.ss,
         interactive:selected.interactive}, frames:job.frames, completed:job.done, saved:job.saved, events:job.log};
       result.append(btn("診断ログを保存", () => download(new Blob([JSON.stringify(detail,null,2)], {type:"application/json"}), "motion-export-log.json")));
     } finally {
@@ -189,6 +189,115 @@ function directSource(html){
   const p=d.createElement("meta");p.httpEquiv="Content-Security-Policy";p.content="default-src 'none'; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'";
   d.head.prepend(p);return "<!doctype html>"+d.documentElement.outerHTML;
 }
+// html2canvas 1.4 reads browser-computed colors during cloning and parsing.
+const colorProperties = new Set([
+  "color","background-color","background-image","box-shadow","text-shadow",
+  "border-top-color","border-right-color","border-bottom-color","border-left-color",
+  "outline-color","text-decoration-color","-webkit-text-stroke-color","fill","stroke","stop-color"
+]);
+
+function exportColorAdapter(doc) {
+  const context = doc.createElement("canvas").getContext("2d",{willReadFrequently:true});
+  if (!context) throw Error("色変換用Canvasを作れません");
+  const converted = new Map();
+  function normalize(value) {
+    const matcher = /\b(?:oklch|oklab|lch|lab|hwb|color|color-mix|light-dark)\(|url\(|"|'/gi;
+    let result = "", copied = 0, match;
+    while ((match = matcher.exec(value))) {
+      const token = match[0];
+      let end = matcher.lastIndex, depth = 1, quote = "";
+      if (token === '"' || token === "'") {
+        while (end < value.length) {
+          const c = value[end++];
+          if (c === "\\") end++;
+          else if (c === token) break;
+        }
+        matcher.lastIndex = end;
+        continue;
+      }
+      while (end < value.length && depth) {
+        const c = value[end++];
+        if (c === "\\") { end++; continue; }
+        if (quote) { if (c === quote) quote = ""; continue; }
+        if (c === '"' || c === "'") quote = c;
+        else if (c === "(") depth++;
+        else if (c === ")") depth--;
+      }
+      matcher.lastIndex = end;
+      if (depth || /^url\(/i.test(token)) continue;
+      const color = value.slice(match.index,end);
+      if (!converted.has(color)) {
+        // Two sentinels distinguish a rejected assignment from a valid matching color.
+        context.fillStyle = "#012345"; context.fillStyle = color;
+        const first = context.fillStyle;
+        context.fillStyle = "#fedcba"; context.fillStyle = color;
+        if (first === context.fillStyle) {
+          context.clearRect(0,0,1,1);
+          context.fillRect(0,0,1,1);
+          const [r,g,b,a] = context.getImageData(0,0,1,1).data;
+          converted.set(color,"rgba(" + [r,g,b,a/255].join(",") + ")");
+        } else converted.set(color,color);
+      }
+      result += value.slice(copied,match.index) + converted.get(color);
+      copied = end;
+    }
+    return result + value.slice(copied);
+  }
+  const changes = [];
+  const pseudoRules = [];
+  const marker = "data-ms-capture-color-" + Math.random().toString(36).slice(2);
+  const marked = [];
+  let style;
+  function read(computed) {
+    const values = [];
+    for (const key of colorProperties) {
+      const value = computed.getPropertyValue(key);
+      if (!value || value.indexOf("(") < 0) continue;
+      const next = normalize(value);
+      if (next !== value) values.push([key,next]);
+    }
+    return values;
+  }
+  for (const node of doc.querySelectorAll("*")) {
+    if (!node.style || node.matches("style,script,head,meta,link,title")) continue;
+    const values = read(doc.defaultView.getComputedStyle(node));
+    if (values.length) changes.push([node,values,node.getAttribute("style")]);
+    for (const pseudo of ["::before","::after"]) {
+      const computed = doc.defaultView.getComputedStyle(node,pseudo);
+      if (!computed.content || ["none","normal"].includes(computed.content)) continue;
+      const values = read(computed);
+      if (values.length) pseudoRules.push([node,pseudo,values]);
+    }
+  }
+  function restore() {
+    style?.remove();
+    for (const node of marked) node.removeAttribute(marker);
+    for (const [node,,original] of changes) {
+      if (original === null) node.removeAttribute("style");
+      else node.setAttribute("style",original);
+    }
+    context.canvas.width = context.canvas.height = 1;
+  }
+  try {
+    for (const [node,values] of changes) {
+      for (const [key,value] of values) node.style.setProperty(key,value,"important");
+    }
+    if (pseudoRules.length) {
+      style = doc.createElement("style");
+      style.textContent = pseudoRules.map(([node,pseudo,values]) => {
+        if (!node.hasAttribute(marker)) {
+          node.setAttribute(marker,String(marked.length));
+          marked.push(node);
+        }
+        const selector = "[" + marker + '="' + node.getAttribute(marker) + '"]';
+        return selector.repeat(8) + pseudo + "{" + values.map(([key,value]) => key + ":" + value + "!important").join(";") + "}";
+      }).join("\n");
+      doc.head.append(style);
+    }
+    return {normalize,restore};
+  } catch (error) { restore(); throw error; }
+}
+
 async function runDirectExport(o,job,report,checkpoint){
   // Browser regression callers may provide only a progress callback.
   if (!(job instanceof ExportJob)) {
@@ -209,6 +318,7 @@ async function runDirectExport(o,job,report,checkpoint){
   const releaseCanvas = canvas => { if (canvas) canvas.width = canvas.height = 1; };
   let zip, zipBytes = 0;
   let blob,cache;
+  let compatibleColors = false, smallTiles = false;
   try{
     visibility = () => { if (document.hidden) job.stop("画面が切り替わったため停止しました"); };
     document.addEventListener("visibilitychange", visibility);
@@ -306,7 +416,7 @@ async function runDirectExport(o,job,report,checkpoint){
       projection.begin();
       if (g.empty) return projection.end(p.bg,video||record);
       const scale = Math.max(1,g.density*ss);
-      const regions = DirectExport.tiles(g.region,scale,projection.maxTexture,pixels);
+      const regions = DirectExport.tiles(g.region,scale,projection.maxTexture,smallTiles ? Math.min(pixels,1024 * 1024) : pixels);
       for (const r of regions) {
         let source;
         const animations=doc.getAnimations?.()||[];
@@ -327,10 +437,18 @@ async function runDirectExport(o,job,report,checkpoint){
               const prop=k.startsWith("--")?k:k.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());entry.styles[prop]=computed.getPropertyValue(prop);
             }
           }
+          let colors;
           try{
+            if (compatibleColors) colors = exportColorAdapter(doc);
             source=await step("HTMLの描画",i,60000,() => html2canvas(doc.documentElement,{scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
-              onclone(clone){for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,v,"important");}}}),releaseCanvas);
-          }finally{for(const target of marked){const old=frozen.get(target).old;old===null?target.removeAttribute("data-ms-export-node"):target.setAttribute("data-ms-export-node",old);}}
+              onclone(clone){for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,colors?.normalize(v) ?? v,"important");}}}),releaseCanvas);
+          } catch (cause) {
+            const error = Error(cause?.message || String(cause), {cause});
+            error.code = "EXPORT_CAPTURE";
+            throw error;
+          } finally {
+            colors?.restore();
+            for(const target of marked){const old=frozen.get(target).old;old===null?target.removeAttribute("data-ms-export-node"):target.setAttribute("data-ms-export-node",old);}}
           if(staticScene)cache={key,scale,source};
         }
         try {
@@ -360,9 +478,11 @@ async function runDirectExport(o,job,report,checkpoint){
       try { canvas = await renderFrame(i); }
       catch (error) {
         job.check();
-        if (error.code !== "EXPORT_TIMEOUT" && !/GPU/.test(error.message)) throw error;
+        if (!["EXPORT_TIMEOUT","EXPORT_CAPTURE"].includes(error.code) && !/GPU/.test(error.message)) throw error;
         if (record) throw error;
-        job.note("描画の復旧",i+1,"retry");
+        if (/unsupported color function/i.test(error.message)) compatibleColors = true;
+        else smallTiles = true;
+        job.note("描画の復旧",i+1,compatibleColors ? "srgb-retry" : "tile-retry",error.message);
         if (cache) { releaseCanvas(cache.source); cache = null; }
         // Tear down first so a late html2canvas clone cannot affect the retry.
         iframe.remove();
@@ -370,7 +490,11 @@ async function runDirectExport(o,job,report,checkpoint){
         projection = DirectExport.projector(w,h);
         captureFrame();
         doc = await step("描画環境の再構築",i,40000,() => directFrame(iframe,prev));
-        canvas = await renderFrame(i);
+        try { canvas = await renderFrame(i); }
+        catch (retryError) {
+          job.check();
+          throw Error("フレーム " + (i+1) + " の再描画に失敗しました。 " + retryError.message,{cause:retryError});
+        }
       }
       if (video && !checkpoint) await encodeFrame(canvas,i);
       else if (record) {
