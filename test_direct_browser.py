@@ -57,6 +57,17 @@ def main():
               const resumedResult=await runDirectExport(options,resumed,()=>{},resumedStore);
               await resumedStore.remove();
               db.close();
+              // No load event is emitted on this surface. The adopted root is the readiness signal.
+              const signalJob=new ExportJob(()=>{},1);
+              const root=document.createElement('html');
+              const surface={isConnected:true,contentDocument:{documentElement:null,body:{},readyState:'complete'}};
+              const ready=MotionCaptureCloneReady(surface,root,(stage,operation)=>signalJob.step(stage,1,500,operation));
+              setTimeout(()=>{surface.contentDocument.documentElement=root;},40);
+              if (await ready!==surface) throw Error('Clone readiness without load event failed');
+              const blank=await runDirectExport({...o,format:'png',frames:[0],
+                p:{...p,html:'<!doctype html><html><head><style>html,body{margin:0;height:100%;background:blue}</style></head><body></body></html>'}},
+                {cancelled:false},()=>{});
+              if(!blank.blob.size)throw Error('Empty HTML body capture failed');
               const modern=await runDirectExport({...o,format:'png',frames:[0],p:{...p,
                 html:'<!doctype html><style>html,body{margin:0;height:100%;background:oklch(50% .2 250)}body::before{content:"";color:color(display-p3 0 1 0)}</style>'}},
                 {cancelled:false},()=>{});

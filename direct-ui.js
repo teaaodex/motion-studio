@@ -169,8 +169,45 @@ function exportDialogTabs(){
 }
 exportDialog=exportDialogTabs;
 const directDismiss=dismiss;
-dismiss=function(fromBack=false){if(directJob){directJob.stop();if(fromBack)rearm();return;}return directDismiss(fromBack);};
+dismiss=function(fromBack=false){
+  if (directJob) {
+    if (fromBack) rearm();
+    return;
+  }
+  return directDismiss(fromBack);
+};
 function directCheck(job){if(job.cancelled)throw Error("中止しました");}
+// Called by the bundled html2canvas build. Load events can fire before handlers
+// are installed on nested iframes, especially for an empty srcdoc.
+function MotionCaptureWait(operation, stage, capture) {
+  return capture ? capture(stage, operation) : deadline(Promise.resolve().then(operation),8000,stage + "の待機がタイムアウトしました");
+}
+
+function MotionCaptureCloneReady(frame, root, capture) {
+  return MotionCaptureWait(signal => new Promise((resolve,reject) => {
+    let timer;
+    const expires = Date.now()+8000;
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort",stop);
+    };
+    const stop = () => { cleanup(); reject(signal?.reason || Error("クローンの待機を中止しました")); };
+    function probe() {
+      if (signal?.aborted) { stop(); return; }
+      if (Date.now() >= expires) { cleanup(); reject(Error("クローンのDOMが準備できません")); return; }
+      if (!frame.isConnected) { cleanup(); reject(Error("描画用クローンが取り外されました")); return; }
+      const doc = frame.contentDocument;
+      if (doc?.documentElement === root && doc.body && doc.readyState !== "loading") {
+        cleanup();
+        resolve(frame);
+      } else timer = setTimeout(probe,25);
+    }
+    signal?.addEventListener("abort",stop,{once:true});
+    // html2canvas writes and adopts the clone synchronously after calling this helper.
+    timer = setTimeout(probe,0);
+  }),"クローンのDOM",capture);
+}
+
 async function directFrame(docFrame,source){
   await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{docFrame.onload=null;reject(Error("書き出し用HTMLの読み込みがタイムアウトしました"));},15000);
     docFrame.onload=()=>{clearTimeout(timeout);docFrame.onload=null;resolve();};docFrame.srcdoc=source;});
@@ -440,8 +477,11 @@ async function runDirectExport(o,job,report,checkpoint){
           let colors;
           try{
             if (compatibleColors) colors = exportColorAdapter(doc);
-            source=await step("HTMLの描画",i,60000,() => html2canvas(doc.documentElement,{scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
-              onclone(clone){for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,colors?.normalize(v) ?? v,"important");}}}),releaseCanvas);
+            source=await step("HTMLの描画",i,60000,signal => html2canvas(doc.documentElement,{motionCapture:(stage, operation) => step(stage,i,8000,stageSignal => {
+                if (signal.aborted) throw signal.reason;
+                return operation(stageSignal);
+              }),scale,x:r.x,y:r.y,width:r.width,height:r.height,windowWidth:sw,windowHeight:sh,scrollX:0,scrollY:0,backgroundColor:"#fff",logging:false,imageTimeout:5000,removeContainer:true,
+              onclone(clone){job.show("クローンの描画",i+1);job.note("クローンの描画",i+1,"start");for(const entry of frozen.values()){const target=clone.querySelector('[data-ms-export-node="'+entry.id+'"]');if(!target)continue;target.style.setProperty("animation","none","important");target.style.setProperty("transition","none","important");for(const [k,v] of Object.entries(entry.styles))if(v)target.style.setProperty(k,colors?.normalize(v) ?? v,"important");}}}),releaseCanvas);
           } catch (cause) {
             const error = Error(cause?.message || String(cause), {cause});
             error.code = "EXPORT_CAPTURE";

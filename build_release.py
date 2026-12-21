@@ -13,7 +13,7 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs']
-VERSION = '1.3.1-beta.2'
+VERSION = '1.3.1-beta.3'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
@@ -31,8 +31,26 @@ def replace_data(source, identifier, value):
     return result
 
 
+def patch_capture_waits(source):
+    # html2canvas 1.4.1 attaches load listeners to a nested about:blank iframe.
+    # Check the adopted document directly, and bound the font and image waits.
+    patches = [
+        ('A=In(B).then(function()', 'A=MotionCaptureCloneReady(B,this.documentElement,this.options.motionCapture).then(function()'),
+        ('[4,o.fonts.ready]:[3,2]', '[4,MotionCaptureWait(function(){return o.fonts.ready},"クローンのフォント",this.options.motionCapture)]:[3,2]'),
+        ('[4,En(o)]:[3,4]', '[4,MotionCaptureWait(function(){return En(o)},"クローンの画像",this.options.motionCapture)]:[3,4]'),
+        ('onclone:F.onclone,ignoreElements:', 'onclone:F.onclone,motionCapture:F.motionCapture,ignoreElements:'),
+    ]
+    for original, replacement in patches:
+        if source.count(replacement) == 1:
+            continue
+        if source.count(original) != 1:
+            raise ValueError('Unexpected html2canvas source: ' + original)
+        source = source.replace(original, replacement, 1)
+    return source
+
+
 def standalone(root):
-    source = (root / 'index.html').read_text(encoding='utf-8')
+    source = patch_capture_waits((root / 'index.html').read_text(encoding='utf-8'))
     source = re.sub(r'// DIRECT_EXPORT_SOURCE_BEGIN.*?// DIRECT_EXPORT_SOURCE_END',
                     lambda _: '// DIRECT_EXPORT_SOURCE_BEGIN\n' +
                     (root / 'direct-export.js').read_text() + '\n' +
