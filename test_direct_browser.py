@@ -48,6 +48,38 @@ def main():
             page.evaluate("seek(.05)")
             expect(frame.locator("#popup")).not_to_have_attribute("open","")
             assert page.evaluate("projectData().html.includes('setTimeout')")
+            page.evaluate("""() => {
+              delete extra.interaction; actions=[]; tracks=[];
+              setHTML('<section id="group"><button id="alpha" style="transform:rotate(10deg)">A</button><button id="beta">B</button></section>');
+              seek(0);
+            }""")
+            expect(page.locator("#elements button").filter(has_text="#alpha")).to_be_visible()
+            page.locator("#elements button").filter(has_text="#group").click()
+            page.locator('[data-local="motion"]').click()
+            page.locator("#effectPresetTab").click()
+            expect(page.locator("#effectCandidateCount")).to_contain_text("2 / 2")
+            page.locator('#effectCandidates input[data-selector="#beta"]').uncheck()
+            page.locator("#ep-buttons").get_by_text("プリセットを追加").click()
+            assert page.evaluate("tracks.filter(x=>x.kind==='effect').map(x=>x.selector)") == ["#alpha"]
+            page.locator("#effectSelectAll").click()
+            expect(page.locator("#effectPresetTab")).to_have_attribute("aria-selected","true")
+            expect(page.locator("#effectCandidateCount")).to_contain_text("3 / 3")
+            page.locator("#elements button").filter(has_text="#beta").click()
+            page.locator("#effectCustomTab").click()
+            page.locator("#ef-start").fill("0")
+            page.locator("#ef-y").fill("-25")
+            page.locator("#ef-buttons").get_by_text("試し表示",exact=True).click()
+            assert page.evaluate("tracks.length === 1")
+            page.locator("#ef-apply").click()
+            assert page.evaluate("tracks.some(x=>x.kind==='effect' && x.selector==='#beta' && x.params.y===-25)")
+            assert page.frame_locator("#frame").locator("#beta").evaluate("el=>getComputedStyle(el).transform") != "none"
+            page.locator("#effectEditList").get_by_role("button").click()
+            page.locator("#ef-y").fill("-35")
+            page.locator("#ef-apply").click()
+            assert page.evaluate("tracks.find(x=>x.selector==='#beta').params.y") == -35
+            assert page.evaluate("projectData().tracks.filter(x=>x.kind==='effect').length") == 2
+            page.locator("#undo").click()
+            assert page.evaluate("tracks.find(x=>x.selector==='#beta').params.y") == -25
             # A tiny fixture uses real DOM capture and perspective rendering, and validates
             # frame count and actual pixels with the standard browser image decoder.
             results=page.evaluate("""async () => {
@@ -58,6 +90,14 @@ def main():
               const png=await runDirectExport({...o,frames:[0],format:'png'},{cancelled:false},()=>{});
               const bitmap=await createImageBitmap(png.blob);const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);
               const center=Array.from(ctx.getImageData(160,120,1,1).data),corner=Array.from(ctx.getImageData(0,0,1,1).data);
+              const moved=await runDirectExport({...o,frames:[.4],format:'png',
+                p:{...p,keys:[{t:0,cam}],html:'<!doctype html><style>html,body{margin:0;background:red;height:100%}#block{position:absolute;left:65px;top:40px;width:30px;height:20px;background:blue;transform:rotate(5deg)}</style><div id="block"></div>',
+                tracks:[{kind:'effect',selector:'#block',start:0,duration:1,params:{x:30,y:0,scale:1,shadow:0}}]}},
+                {cancelled:false},()=>{});
+              const movedImage=await createImageBitmap(moved.blob);
+              ctx.drawImage(movedImage,0,0);
+              const shifted=[...ctx.getImageData(192,120,1,1).data], oldPixel=[...ctx.getImageData(160,120,1,1).data];
+              movedImage.close();
               const inter=await runDirectExport({...o,frames:[0,1/24],interactive:true,p:{...p,html:`<!doctype html><style>html,body{margin:0;background:red;height:100%}</style><button id="b" onclick="document.body.style.background=\'blue\'">click</button>`,studio:{...p.studio,interaction:{version:1,events:[{time:0,type:'click',selector:'#b'}]}}}}, {cancelled:false},()=>{});
               const timedP={...p,keys:[{t:0,cam}],
                 html:`<!doctype html><style>html,body{margin:0;background:red;width:100%;height:100%}</style>
@@ -111,10 +151,12 @@ def main():
               adjusted.close();
               let video=null;
               try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
-              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,video,timed:Array.from(new Uint8Array(await timed.blob.arrayBuffer())),archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,shifted,oldPixel,video,timed:Array.from(new Uint8Array(await timed.blob.arrayBuffer())),archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
             }""")
             assert results["center"][:3]==[255,0,0],results["center"]
             assert results["corner"][:3]==[0,255,0],results["corner"]
+            assert results["shifted"][:3]==[0,0,255],results["shifted"]
+            assert results["oldPixel"][:3]==[255,0,0],results["oldPixel"]
             assert results["modernPixel"][2]>100 and results["modernPixel"][0]<80,results["modernPixel"]
             for key,n in [("zip",3),("inter",2),("archive",120),("resumed",3)]:
                 with zipfile.ZipFile(io.BytesIO(bytes(results[key]))) as z:

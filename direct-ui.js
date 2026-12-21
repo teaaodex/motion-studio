@@ -531,7 +531,7 @@ async function runDirectExport(o,job,report,checkpoint){
     async function renderFrame(i) {
       const time=frames[i];
       job.show("アニメーション評価",i+1);
-      applyMotion(doc,p.tracks||[],time);applyActions(doc,p.actions||[],time,events);
+      applyMotion(doc,p.tracks||[],time,events);applyActions(doc,p.actions||[],time,events);
       await Promise.resolve();directCheck(job);
       const g=DirectExport.geometry(w,h,sw,sh,DirectExport.camera(p,time));
       projection.begin();

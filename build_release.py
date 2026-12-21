@@ -12,8 +12,8 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'requirements.txt', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png',
          'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
-         'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs']
-VERSION = '1.3.2-beta.1'
+         'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs', 'effects.js', 'effects-ui.js', 'test_effects.cjs']
+VERSION = '1.3.3-beta.1'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
@@ -62,6 +62,12 @@ def standalone(root):
                                   source, count=1, flags=re.S)
     if interactions != 1:
         raise ValueError('Missing interaction source section')
+    for marker, filename in [('EFFECT_ENGINE','effects.js'),('EFFECT_UI','effects-ui.js')]:
+        source, count = re.subn(r'// '+marker+r'_BEGIN.*?// '+marker+r'_END',
+                               lambda _: '// '+marker+'_BEGIN\n' + (root / filename).read_text() + '// '+marker+'_END',
+                               source, count=1, flags=re.S)
+        if count != 1:
+            raise ValueError('Missing source section: '+marker)
     source, titles = re.subn(r'<title>[^<]*</title>', f'<title>{APP_TITLE}</title>', source, count=1)
     source, labels = re.subn(r'<span data-studio-version>[^<]*</span>',
                              f'<span data-studio-version>v{VERSION}</span>', source)

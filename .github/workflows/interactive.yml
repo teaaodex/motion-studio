@@ -23,4 +23,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: node test_direct.cjs
       - run: node test_export_job.cjs
+      - run: node test_effects.cjs
       - run: python test_direct_browser.py

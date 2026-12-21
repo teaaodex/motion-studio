@@ -14,3 +14,20 @@ with tempfile.TemporaryDirectory() as work:
     def red(path):
         return sum(r>240 and g<20 and b<20 for r,g,b in Image.open(path).convert('RGB').getdata())
     assert red(frames[0])==0 and red(frames[2])>500
+
+# PC export uses the same evaluator, including combination with a source transform.
+with tempfile.TemporaryDirectory() as work:
+    d=Path(work)
+    project=json.loads((root/'sample.json').read_text())
+    project.update(html='<style>html,body{margin:0;background:red}#sample{position:absolute;left:450px;top:250px;width:60px;height:40px;background:blue;transform:rotate(5deg)}</style><div id="sample"></div>',
+        duration=1,keys=[],actions=[],cam={},
+        tracks=[dict(kind='effect',selector='#sample',start=0,duration=1,keyframes=[{},{}],params=dict(x=180,y=0,scale=1,shadow=0))],
+        output=dict(width=320,height=180,fps=4,ss=1,format='png'))
+    (d/'p.json').write_text(json.dumps(project))
+    subprocess.run([sys.executable,str(root/'render.py'),str(d/'p.json'),'--out',str(d/'frames')],check=True)
+    def color_at(frame, x):
+        return Image.open(d/'frames'/f'frame_{frame:06d}.png').convert('RGB').getpixel((x,90))
+    assert color_at(0,160)==(0,0,255)
+    assert color_at(0,210)==(255,0,0)
+    assert color_at(2,160)==(255,0,0)
+    assert color_at(2,206)==(0,0,255)
