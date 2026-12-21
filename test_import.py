@@ -20,6 +20,16 @@ def choose(page, button, file):
     chooser.value.set_files(file)
 
 
+def backdrop_point(page):
+    box = page.locator("#sheet").bounding_box()
+    assert box and box["x"] > 2
+    return box["x"] / 2, box["y"] + box["height"] / 2
+
+
+def click_backdrop(page):
+    page.mouse.click(*backdrop_point(page))
+
+
 def main():
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(ROOT)))
     Thread(target=server.serve_forever, daemon=True).start()
@@ -31,10 +41,71 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
             expect(page.locator("#cards button[title='チャット UI']")).to_be_visible()
 
+            sheet = page.locator("#sheet")
+            page.locator("#soft").click()
+            expect(page.locator("#sheetTitle")).to_have_text("ソフト設定")
+            sheet.locator("#sheetTitle").click()
+            expect(sheet).to_be_visible()
+            # An inside-to-outside drag does not dismiss the modal.
+            title_box = sheet.locator("#sheetTitle").bounding_box()
+            page.mouse.move(title_box["x"] + 5, title_box["y"] + 5)
+            page.mouse.down()
+            page.mouse.move(*backdrop_point(page))
+            page.mouse.up()
+            expect(sheet).to_be_visible()
+            click_backdrop(page)
+            expect(sheet).not_to_be_visible()
+            expect(page.locator("#soft")).to_be_focused()
+
+            # Dirty settings still go through the ordinary confirmation flow.
+            page.locator("#soft").click()
+            page.locator("#uiEdge").fill("30")
+            page.evaluate("""() => {
+                window.testOriginalConfirm=window.confirm;
+                window.testConfirmCount=0;
+                window.confirm=()=>{window.testConfirmCount++;return false;};
+            }""")
+            click_backdrop(page)
+            expect(sheet).to_be_visible()
+            assert page.evaluate("window.testConfirmCount") == 2
+            page.evaluate("window.confirm=()=>++window.testConfirmCount===4")
+            click_backdrop(page)
+            expect(sheet).not_to_be_visible()
+            page.evaluate("window.confirm=window.testOriginalConfirm")
+            page.wait_for_function("history.state?.motionSheet !== true")
+
+            mobile = browser.new_page(viewport={"width":390,"height":750},has_touch=True,is_mobile=True)
+            mobile.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+            expect(mobile.locator("#cards button[title='チャット UI']")).to_be_visible()
+            mobile.locator("#soft").tap()
+            expect(mobile.locator("#sheet")).to_be_visible()
+            mobile.touchscreen.tap(*backdrop_point(mobile))
+            expect(mobile.locator("#sheet")).not_to_be_visible()
+            mobile.close()
+
             # The bundled default is a full project, including camera and typing.
             page.locator("#cards button[title='チャット UI']").click()
             expect(page.frame_locator("#frame").locator("#message")).to_be_attached()
             assert page.evaluate("projectData().keys.length === 6 && projectData().actions.length === 1 && projectData().duration === 4")
+            page.locator("#projectSettings").click()
+            expect(page.locator("#sheetTitle")).to_have_text("プロジェクト設定")
+            click_backdrop(page)
+            expect(sheet).not_to_be_visible()
+
+            page.locator("#record").click()
+            expect(page.locator("#directStart")).to_be_visible()
+            page.evaluate("directJob={note:()=>{}}")
+            click_backdrop(page)
+            expect(sheet).to_be_visible()
+            page.evaluate("directJob=null")
+            click_backdrop(page)
+            expect(sheet).not_to_be_visible()
+
+            page.get_by_role("button",name="その他",exact=True).click()
+            page.get_by_role("button",name="HTML単体で保存",exact=True).click()
+            expect(page.get_by_role("link",name="HTMLをダウンロード")).to_be_visible()
+            click_backdrop(page)
+            expect(sheet).not_to_be_visible()
             page.locator("#backToHub").click()
             page.locator("#newItem").click()
             page.locator("#pname").fill("サンプルから作成")

@@ -13,7 +13,7 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'sample.json', 'sample-v3.json', 'default-sample.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs', 'effects.js', 'effects-ui.js', 'test_effects.cjs']
-VERSION = '1.3.4-beta.3'
+VERSION = '1.3.4-beta.4'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 

@@ -241,13 +241,13 @@ function exportDialogTabs(){
 }
 exportDialog=exportDialogTabs;
 const directDismiss=dismiss;
-dismiss=function(fromBack=false){
+dismiss=function(fromBack=false,fromBackdrop=false){
   if (directJob) {
-    directJob.note("書き出し画面",null,fromBack ? "back-ignored" : "dismiss-ignored");
+    directJob.note("書き出し画面",null,fromBack ? "back-ignored" : fromBackdrop ? "backdrop-ignored" : "dismiss-ignored");
     if (fromBack) rearm();
     return;
   }
-  return directDismiss(fromBack);
+  return directDismiss(fromBack,fromBackdrop);
 };
 function directCheck(job){if(job.cancelled)throw Error("中止しました");}
 // Called by the bundled html2canvas build. Load events can fire before handlers
