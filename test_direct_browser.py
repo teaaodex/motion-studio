@@ -29,6 +29,25 @@ def main():
             expect(page.locator("#exportPanel")).to_be_visible()
             page.get_by_role("tab",name="この端末で書き出し").click()
             expect(page.locator("#directStart")).to_be_visible()
+            page.locator("#dismiss").click()
+            page.evaluate("""() => {
+              setHTML(`<button id="trigger" onclick="setTimeout(()=>document.querySelector('dialog').showModal(), 180)">Open</button><dialog id="popup"><input id="entry"></dialog>`);
+              actions=[{selector:'#entry',start:0,duration:3,text:'Track value'}];
+              extra.interaction={version:1,events:[
+                {time:.1,type:'click',selector:'#trigger'},
+                {time:.35,type:'input',selector:'#entry',value:'Recorded value'}
+              ]};
+              seek(.15);
+            }""")
+            frame = page.frame_locator("#frame")
+            expect(frame.locator("#popup")).to_be_attached()
+            expect(frame.locator("#popup")).not_to_have_attribute("open","")
+            page.evaluate("seek(.6)")
+            expect(frame.locator("#popup")).to_have_attribute("open","")
+            expect(frame.locator("#entry")).to_have_value("Recorded value")
+            page.evaluate("seek(.05)")
+            expect(frame.locator("#popup")).not_to_have_attribute("open","")
+            assert page.evaluate("projectData().html.includes('setTimeout')")
             # A tiny fixture uses real DOM capture and perspective rendering, and validates
             # frame count and actual pixels with the standard browser image decoder.
             results=page.evaluate("""async () => {
@@ -40,6 +59,16 @@ def main():
               const bitmap=await createImageBitmap(png.blob);const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);
               const center=Array.from(ctx.getImageData(160,120,1,1).data),corner=Array.from(ctx.getImageData(0,0,1,1).data);
               const inter=await runDirectExport({...o,frames:[0,1/24],interactive:true,p:{...p,html:`<!doctype html><style>html,body{margin:0;background:red;height:100%}</style><button id="b" onclick="document.body.style.background=\'blue\'">click</button>`,studio:{...p.studio,interaction:{version:1,events:[{time:0,type:'click',selector:'#b'}]}}}}, {cancelled:false},()=>{});
+              const timedP={...p,keys:[{t:0,cam}],
+                html:`<!doctype html><style>html,body{margin:0;background:red;width:100%;height:100%}</style>
+                <button id="timed" onclick="setTimeout(()=>{document.body.style.background='blue'},150)">Play</button>
+                <input id="entry" oninput="this.value==='Recorded' && setTimeout(()=>{document.body.style.background='lime'},50)">`,
+                actions:[{selector:'#entry',start:0,duration:1,text:'Track'}],
+                studio:{...p.studio,interaction:{version:1,events:[
+                  {time:.1,type:'click',selector:'#timed'},
+                  {time:.35,type:'input',selector:'#entry',value:'Recorded'}
+                ]}}};
+              const timed=await runDirectExport({...o,p:timedP,frames:[0,.2,.3,.45],interactive:true},{cancelled:false},()=>{});
               const archive = await runDirectExport({...o,frames:Array.from({length:120},(_,i)=>i/30),
                 fps:30,p:{...p,keys:[{t:0,cam}]}}, {cancelled:false},()=>{});
               const db=await openExportCheckpoints();
@@ -82,7 +111,7 @@ def main():
               adjusted.close();
               let video=null;
               try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
-              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,video,archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,video,timed:Array.from(new Uint8Array(await timed.blob.arrayBuffer())),archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
             }""")
             assert results["center"][:3]==[255,0,0],results["center"]
             assert results["corner"][:3]==[0,255,0],results["corner"]
@@ -95,6 +124,10 @@ def main():
                     if key=="inter":
                         image=Image.open(io.BytesIO(z.read(z.namelist()[0]))).convert("RGB")
                         assert image.getpixel((160,120))==(0,0,255),image.getpixel((160,120))
+            with zipfile.ZipFile(io.BytesIO(bytes(results["timed"]))) as timed_zip:
+                colors = [Image.open(io.BytesIO(timed_zip.read(name))).convert("RGB").getpixel((160,120))
+                          for name in timed_zip.namelist()]
+                assert colors == [(255,0,0),(255,0,0),(0,0,255),(0,255,0)],colors
             if results["video"]:
                 with tempfile.TemporaryDirectory() as tmp:
                     name=Path(tmp)/"test.webm";name.write_bytes(bytes(results["video"]))

@@ -422,7 +422,7 @@ async function runDirectExport(o,job,report,checkpoint){
   if(document.visibilityState==="hidden")throw Error("書き出し中はこの画面を表示してください");
   const sw=p.studio?.webW||960,sh=p.studio?.webH||540,mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform)),budget=mobile?160*1024*1024:512*1024*1024,pixels=mobile?12582912:33554432;
   if(video&&bitrate*frames.length/fps/8>budget*.8)throw Error("推定出力が端末のメモリ上限を超えます。IN〜OUTで分割してください");
-  let spec,enc,worker,projection,iframe,bridge,bridgeListener,rec,stream,recDone,recChunks=[],recBytes=0,recError,wake,visibility;
+  let spec,enc,worker,projection,iframe,playback,rec,stream,recDone,recChunks=[],recBytes=0,recError,wake,visibility;
   const savedCount = checkpoint?.manifest.count || 0;
   job.saved = job.done = savedCount;
   const step = (stage,index,ms,operation,dispose) => job.step(stage,index === null ? null : index+1,ms,operation,dispose);
@@ -497,13 +497,12 @@ async function runDirectExport(o,job,report,checkpoint){
       tracks:p.tracks?.length || 0,actions:p.actions?.length || 0
     };
     if(external.length)throw Error("外部画像・CSSが "+external.length+" 件あります。HTMLに埋め込んでから書き出してください");
-    let doc,prev=directSource(p.html),eventIndex=0,pending,ready,bridgeError="";
+    let doc,prev=directSource(p.html);
     const events=interactive?(p.studio?.interaction?.events||[]):[];
-    if(interactive){
-      bridge=document.createElement("iframe");bridge.sandbox="allow-scripts";bridge.style.cssText=iframe.style.cssText;document.body.append(bridge);
-      bridgeListener=e=>{if(e.source!==bridge.contentWindow||e.data?.motionInteraction!==1)return;const data=e.data;if(data.runtimeError||data.error){bridgeError=data.runtimeError||data.error;pending?.reject(Error(bridgeError));}if(data.ready)ready?.();if(data.snapshot&&pending){pending.resolve(data.snapshot);pending=null;}};
-      addEventListener("message",bridgeListener);
-      await step("HTML操作の初期化",null,10000,() => new Promise(r=>{ready=r;bridge.srcdoc=interactionDocument(p.html);}));
+    if (interactive && savedCount < frames.length) {
+      playback=createInteractionPlayback(p.html,events,sw,sh);
+      job.context.interaction={events:events.length,clock:"timeline"};
+      await step("HTML操作の初期化",null,10000,() => playback.ready);
     } else if (savedCount < frames.length) {
       doc = await step("HTMLと素材の読み込み",null,40000,() => directFrame(iframe,prev));
     }
@@ -532,7 +531,7 @@ async function runDirectExport(o,job,report,checkpoint){
     async function renderFrame(i) {
       const time=frames[i];
       job.show("アニメーション評価",i+1);
-      applyMotion(doc,p.tracks||[],time);applyActions(doc,p.actions||[],time);
+      applyMotion(doc,p.tracks||[],time);applyActions(doc,p.actions||[],time,events);
       await Promise.resolve();directCheck(job);
       const g=DirectExport.geometry(w,h,sw,sh,DirectExport.camera(p,time));
       projection.begin();
@@ -598,14 +597,7 @@ async function runDirectExport(o,job,report,checkpoint){
     for (let i=savedCount; i<frames.length; i++) {
       job.check();
       if (interactive) {
-        if (bridgeError) throw Error("HTML操作: " + bridgeError);
-        while (eventIndex < events.length && events[eventIndex].time <= frames[i] + 1e-8) {
-          bridge.contentWindow.postMessage({command:"apply",event:events[eventIndex++]},"*");
-        }
-        const snap = await step("HTML操作の再生",i,10000,() => new Promise((resolve,reject) => {
-          pending={resolve,reject};
-          bridge.contentWindow.postMessage({command:"snapshot"},"*");
-        }));
+        const snap = await step("HTML操作の再生",i,12000,() => playback.at(frames[i]));
         const source = directSource(snap);
         if (!doc || source !== prev) {
           prev = source;
@@ -700,14 +692,13 @@ async function runDirectExport(o,job,report,checkpoint){
       document.removeEventListener("visibilitychange",visibility);
       visibility = null;
     }
-    if (bridgeListener) removeEventListener("message",bridgeListener);
     // Each resource is independently released even after a device or codec error.
     for (const dispose of [
       () => { if (rec && rec.state !== "inactive") rec.stop(); },
       () => stream?.getTracks().forEach(track => track.stop()),
       () => worker?.close(), () => enc?.close(),
       () => releaseCanvas(cache?.source), () => projection?.dispose(),
-      () => iframe?.remove(), () => bridge?.remove(),
+      () => iframe?.remove(), () => playback?.close(),
       () => wake?.release().catch(() => {})
     ]) { try { dispose(); } catch {} }
   }

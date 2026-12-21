@@ -13,7 +13,7 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs']
-VERSION = '1.3.1-beta.4'
+VERSION = '1.3.2-beta.1'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
@@ -56,6 +56,12 @@ def standalone(root):
                     (root / 'direct-export.js').read_text() + '\n' +
                     (root / 'export-job.js').read_text() + '\n' +
                     (root / 'direct-ui.js').read_text() + '\n// DIRECT_EXPORT_SOURCE_END', source, count=1, flags=re.S)
+    source, interactions = re.subn(r'// INTERACTION_SOURCE_BEGIN.*?// INTERACTION_SOURCE_END',
+                                  lambda _: '// INTERACTION_SOURCE_BEGIN\n' +
+                                  (root / 'interaction.js').read_text() + '// INTERACTION_SOURCE_END',
+                                  source, count=1, flags=re.S)
+    if interactions != 1:
+        raise ValueError('Missing interaction source section')
     source, titles = re.subn(r'<title>[^<]*</title>', f'<title>{APP_TITLE}</title>', source, count=1)
     source, labels = re.subn(r'<span data-studio-version>[^<]*</span>',
                              f'<span data-studio-version>v{VERSION}</span>', source)
