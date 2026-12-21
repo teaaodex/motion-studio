@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 import zipfile
+from PIL import Image
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -50,6 +51,9 @@ def main():
                     assert z.testzip() is None
                     assert len(z.namelist())==n
                     assert z.read(z.namelist()[0]).startswith(b'\x89PNG')
+                    if key=="inter":
+                        image=Image.open(io.BytesIO(z.read(z.namelist()[0]))).convert("RGB")
+                        assert image.getpixel((160,120))==(0,0,255),image.getpixel((160,120))
             if results["video"]:
                 with tempfile.TemporaryDirectory() as tmp:
                     name=Path(tmp)/"test.webm";name.write_bytes(bytes(results["video"]))
