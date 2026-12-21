@@ -80,6 +80,20 @@ def main():
             assert page.evaluate("projectData().tracks.filter(x=>x.kind==='effect').length") == 2
             page.locator("#undo").click()
             assert page.evaluate("tracks.find(x=>x.selector==='#beta').params.y") == -25
+            page.locator("#elements button").filter(has_text="#beta").click()
+            page.locator("#effectCustomTab").click()
+            page.locator("#ef-use").select_option("out")
+            page.locator("#tf-method").select_option("wipe")
+            page.locator("#tf-direction").select_option("left")
+            page.locator("#ef-start").fill("1")
+            page.locator("#ef-duration").fill("1")
+            page.locator("#ef-apply").click()
+            page.evaluate("seek(1.5)")
+            assert "inset" in page.frame_locator("#frame").locator("#beta").evaluate("el=>getComputedStyle(el).clipPath")
+            page.evaluate("seek(2.1)")
+            assert page.frame_locator("#frame").locator("#beta").evaluate("el=>getComputedStyle(el).opacity") == "0"
+            page.evaluate("seek(.1)")
+            assert page.frame_locator("#frame").locator("#beta").evaluate("el=>getComputedStyle(el).opacity") == "1"
             # A tiny fixture uses real DOM capture and perspective rendering, and validates
             # frame count and actual pixels with the standard browser image decoder.
             results=page.evaluate("""async () => {
@@ -98,6 +112,23 @@ def main():
               ctx.drawImage(movedImage,0,0);
               const shifted=[...ctx.getImageData(192,120,1,1).data], oldPixel=[...ctx.getImageData(160,120,1,1).data];
               movedImage.close();
+              const transitionP={...p,keys:[{t:0,cam}],
+                html:'<!doctype html><style>html,body{margin:0;background:white;height:100%}#target{position:absolute;left:30px;top:20px;width:100px;height:60px;background:blue}</style><div id="target"><b style="position:absolute;left:70px;top:15px;width:25px;height:30px;background:lime"></b></div>',
+                tracks:[{kind:'effect',selector:'#target',start:0,duration:1,transition:checkedTransition({phase:'in',method:'wipe',direction:'left'})},
+                        {kind:'effect',selector:'#target',start:2,duration:1,transition:checkedTransition({phase:'out',method:'cut'})}]};
+              async function transitionPixels(project,time,points){
+                const result=await runDirectExport({...o,p:project,frames:[time],format:'png'},{cancelled:false},()=>{});
+                const rendered=await createImageBitmap(result.blob);ctx.drawImage(rendered,0,0);rendered.close();
+                return points.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data]);
+              }
+              const wipe=await transitionPixels(transitionP,.5,[[135,120],[192,120]]);
+              const cut=await transitionPixels(transitionP,2.5,[[135,120]]);
+              const circleP={...transitionP,tracks:[{...transitionP.tracks[0],transition:checkedTransition({method:'circle'})}]};
+              const circle=await transitionPixels(circleP,.5,[[160,120],[115,96]]);
+              const blurredP={...transitionP,tracks:[{...transitionP.tracks[0],transition:checkedTransition({method:'blur',softness:12})}]};
+              const blurred=await transitionPixels(blurredP,.5,[[104,120]]);
+              const accentP={...transitionP,tracks:[{kind:'effect',selector:'#target',start:0,duration:1,params:checkedEffect({accentEffect:'spotlight',opacity:.1})}]};
+              const spotlight=await transitionPixels(accentP,.4,[[90,145],[160,120]]);
               const inter=await runDirectExport({...o,frames:[0,1/24],interactive:true,p:{...p,html:`<!doctype html><style>html,body{margin:0;background:red;height:100%}</style><button id="b" onclick="document.body.style.background=\'blue\'">click</button>`,studio:{...p.studio,interaction:{version:1,events:[{time:0,type:'click',selector:'#b'}]}}}}, {cancelled:false},()=>{});
               const timedP={...p,keys:[{t:0,cam}],
                 html:`<!doctype html><style>html,body{margin:0;background:red;width:100%;height:100%}</style>
@@ -151,12 +182,17 @@ def main():
               adjusted.close();
               let video=null;
               try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
-              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,shifted,oldPixel,video,timed:Array.from(new Uint8Array(await timed.blob.arrayBuffer())),archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,modernPixel,shifted,oldPixel,wipe,cut,circle,blurred,spotlight,video,timed:Array.from(new Uint8Array(await timed.blob.arrayBuffer())),archive:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),resumed:Array.from(new Uint8Array(await resumedResult.blob.arrayBuffer()))};
             }""")
             assert results["center"][:3]==[255,0,0],results["center"]
             assert results["corner"][:3]==[0,255,0],results["corner"]
             assert results["shifted"][:3]==[0,0,255],results["shifted"]
             assert results["oldPixel"][:3]==[255,0,0],results["oldPixel"]
+            assert [pixel[:3] for pixel in results["wipe"]]==[[0,0,255],[255,255,255]],results["wipe"]
+            assert results["cut"][0][:3]==[255,255,255],results["cut"]
+            assert [pixel[:3] for pixel in results["circle"]]==[[0,0,255],[255,255,255]],results["circle"]
+            assert 80<results["blurred"][0][0]<255 and results["blurred"][0][2]>240,results["blurred"]
+            assert results["spotlight"][0][0]<180 and results["spotlight"][1][:3]==[0,0,255],results["spotlight"]
             assert results["modernPixel"][2]>100 and results["modernPixel"][0]<80,results["modernPixel"]
             for key,n in [("zip",3),("inter",2),("archive",120),("resumed",3)]:
                 with zipfile.ZipFile(io.BytesIO(bytes(results[key]))) as z:

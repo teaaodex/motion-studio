@@ -18,3 +18,15 @@ assert.equal(evaluateStudioEffects(doc,[tied],1.4,[]).size,0);
 assert.equal(evaluateStudioEffects(doc,[tied],1.4,[{type:"click",selector:"#button",time:1}]).get(node).y,-20);
 assert.equal(evaluateStudioEffects(doc,[{...tied,start:1.5}],1.4,[{type:"click",selector:"#button",time:1}]).size,0);
 console.log("Individual effect composition, boundaries and recorded click timing: OK");
+
+const {checkedTransition,transitionFrame}=require("./effects.js");
+assert.deepEqual(transitionFrame(checkedTransition({method:"open",direction:"vertical"}),.5).clip.insets,[.25,0,.25,0]);
+assert.deepEqual(transitionFrame(checkedTransition({method:"circle",centerX:.2,centerY:.8}),.5).clip.circle,[.2,.8,.5]);
+assert.equal(transitionFrame(checkedTransition({phase:"out",method:"cut"}),0).opacity,0);
+const entrance={...track,start:1,transition:checkedTransition({phase:"in"})};
+const exit={...track,start:3,transition:checkedTransition({phase:"out"})};
+const reenter={...entrance,start:5};
+const value=time=>evaluateStudioEffects(doc,[entrance,exit,reenter],time).get(node).opacity;
+assert.deepEqual([0,1.5,2.5,3.5,4.5,5.5,6.5].map(value),[0,.5,1,.5,0,.5,1]);
+assert.equal(evaluateStudioEffects(doc,[exit],0).size,0);
+console.log("Intro, exit and re-entry visibility, masks and cut: OK");

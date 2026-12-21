@@ -42,7 +42,13 @@ function interactionRuntime(timeline) {
     let node=e.target, target=selector(node);
     if (!target || node.matches?.('input[type=password],input[type=file],[contenteditable]')) return;
     let item={type:e.type,selector:target};
-    if(e.type==="input") {
+    if(e.type==="click" && e.detail>0 && node instanceof Element) {
+      const rect=node.getBoundingClientRect();
+      if(rect.width && rect.height) {
+        item.rx=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width));
+        item.ry=Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height));
+      }
+    } else if(e.type==="input") {
       if(!node.matches("input,textarea,select"))return;
       item.value=node.value;item.checked=!!node.checked;
     } else if(e.type==="scroll") {

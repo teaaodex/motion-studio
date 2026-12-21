@@ -13,7 +13,7 @@ FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md',
          'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs', 'effects.js', 'effects-ui.js', 'test_effects.cjs']
-VERSION = '1.3.3-beta.1'
+VERSION = '1.3.4-beta.1'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
@@ -39,6 +39,12 @@ def patch_capture_waits(source):
         ('[4,o.fonts.ready]:[3,2]', '[4,MotionCaptureWait(function(){return o.fonts.ready},"クローンのフォント",this.options.motionCapture)]:[3,2]'),
         ('[4,En(o)]:[3,4]', '[4,MotionCaptureWait(function(){return En(o)},"クローンの画像",this.options.motionCapture)]:[3,4]'),
         ('onclone:F.onclone,ignoreElements:', 'onclone:F.onclone,motionCapture:F.motionCapture,ignoreElements:'),
+        ('this.bounds=f(this.context,e),Cr(e,4)', 'this.bounds=f(this.context,e),this.motionEffect=MotionStudioReadCaptureEffect(e),Cr(e,4)'),
+        ('e.styles.isTransformed()||jB(A)&&t.styles.isTransparent()', 'e.styles.isTransformed()||e.motionEffect||jB(A)&&t.styles.isTransparent()'),
+        ('this.effects.push(new os(e,t,r))),0!==this.container.styles.overflowX',
+         'this.effects.push(new os(e,t,r))),this.container.motionEffect&&this.effects.push({type:3,target:6,value:this.container.motionEffect,bounds:this.container.bounds}),0!==this.container.styles.overflowX'),
+        ('Bs(A)&&(this.path(A.path),this.ctx.clip()),this._activeEffects.push(A)',
+         'Bs(A)&&(this.path(A.path),this.ctx.clip()),3===A.type&&MotionStudioCaptureEffect(this.ctx,A.value,A.bounds),this._activeEffects.push(A)'),
     ]
     for original, replacement in patches:
         if source.count(replacement) == 1:

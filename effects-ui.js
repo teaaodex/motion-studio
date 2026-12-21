@@ -4,7 +4,7 @@ const effectExcluded = new Set(["SCRIPT","STYLE","LINK","META","TEMPLATE","NOSCR
 let effectPreview = [], editingEffect = null, effectTab = "effect", rememberedPresetTargets = null;
 
 function effectNodes(root) {
-  return [...root.querySelectorAll("*")].filter(node => !effectExcluded.has(node.tagName.toUpperCase()) && node.getClientRects().length);
+  return [...root.querySelectorAll("*")].filter(node => !effectExcluded.has(node.tagName.toUpperCase()) && !node.closest("[data-ms-effect-overlay]") && node.getClientRects().length);
 }
 function resetEffectSelection() {
   effectSelection.clear();
@@ -108,7 +108,7 @@ function updateEffectEditor() {
     clips.replaceChildren();
     for (const tr of tracks) {
       if (tr.kind!=="effect" || tr.selector!==selectedSelector) continue;
-      clips.append(btn("設定を編集 · "+tr.start.toFixed(2)+"秒",()=>loadEffectControls(tr),"mini"));
+      clips.append(btn((tr.transition?.phase==="in"?"登場":tr.transition?.phase==="out"?"退場":"強調")+" · "+Number(tr.start||0).toFixed(2)+"秒",()=>loadEffectControls(tr),"mini"));
     }
   }
 }
@@ -132,16 +132,21 @@ const effectNumericControls = [
   ["shadow","影の距離（px）",0,80,1],["blur","影のぼかし（px）",0,100,1],
   ["spread","影の広がり（px）",-40,60,1],["outline","輪郭幅（px）",0,24,.5],
   ["tintStrength","色の変化量",0,1,.01],["hold","保持の割合",0,.65,.01],["rebound","戻りの弾み",0,.5,.01],
+  ["extent","演出の広がり（px）",1,400,1],["cycles","揺れの回数",1,12,1],
 ];
 function loadEffectControls(track=null) {
   editingEffect=track;
   effectPreview=[];
   const p={...effectDefaults,...track?.params};
+  $("ef-use").value=track?.transition?.phase || "accent";
+  const transition={...transitionDefaults,...track?.transition};
+  for(const name of ["method","direction","distance","zoom","softness","centerX","centerY","curve"]) $("tf-"+name).value=transition[name];
   for(const [name] of effectNumericControls) $("ef-"+name).value=p[name];
-  for(const key of ["shape","origin","accent","tint"]) $("ef-"+key).value=p[key];
+  for(const key of ["shape","origin","accent","tint","accentEffect"]) $("ef-"+key).value=p[key];
   $("ef-start").value=track?.start ?? Number(t.toFixed(3));
   $("ef-duration").value=track?.duration ?? .6;
   $("ef-trigger").value=track?.trigger ? "click" : "time";
+  updateEffectUse();
   $("ef-apply").textContent=track ? "変更を適用" : "トラックを追加";
   $("effectEditReset").hidden=!track;
   if(track) seek(Math.min(duration(),track.start+Math.min(track.duration*.35,.35)));
@@ -151,6 +156,37 @@ function effectNumber(id) {
   if(!Number.isFinite(n)||!$(id).checkValidity()) throw Error("演出の数値が範囲外です");
   return n;
 }
+const transitionLabels={fade:"フェード",move:"移動＋フェード",zoom:"拡大・縮小",wipe:"ワイプ",open:"開く・閉じる",circle:"円形リビール",blur:"ぼかし＋フェード",cut:"カット"};
+function transitionOptions(allowNone=false) {
+  return (allowNone?'<option value="">なし</option>':"")+Object.entries(transitionLabels).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join("");
+}
+function updateEffectUse() {
+  const emphasis=$("ef-use").value==="accent";
+  $("ef-emphasis").hidden=!emphasis;
+  $("ef-transition").hidden=emphasis;
+  const method=$("tf-method").value;
+  for(const [name,methods] of Object.entries({
+    direction:["move","wipe","open"],distance:["move"],zoom:["zoom"],softness:["blur"],centerX:["circle"],centerY:["circle"]
+  })) $("tf-"+name).closest("label").hidden=!methods.includes(method);
+  $("tf-curve").closest("label").hidden=method==="cut";
+  const directions=$("tf-direction");
+  for(const option of directions.options) {
+    const axis=["horizontal","vertical"].includes(option.value);
+    option.hidden=method==="open" ? !axis : axis;
+    option.disabled=option.hidden;
+  }
+  if(directions.selectedOptions[0]?.disabled) directions.value=method==="open"?"horizontal":"bottom";
+}
+function effectTransition(phase) {
+  return checkedTransition({phase,method:$("tf-method").value,direction:$("tf-direction").value,
+    distance:effectNumber("tf-distance"),zoom:effectNumber("tf-zoom"),softness:effectNumber("tf-softness"),
+    centerX:effectNumber("tf-centerX"),centerY:effectNumber("tf-centerY"),curve:$("tf-curve").value});
+}
+function presetTransition(id) {
+  if(id==="focus")return null;
+  return checkedTransition({phase:"in",method:id==="fade"?"fade":id==="zoom"?"zoom":id.startsWith("mask-")?id.slice(5):"move"});
+}
+
 function buildEffectTracks(forPreset) {
   const selected=forPreset ? [...$("effectCandidates").querySelectorAll("input:checked")].map(input=>input.dataset.selector)
     : effectSelection.size ? [...effectSelection] : selectedSelector ? [selectedSelector] : [];
@@ -160,9 +196,11 @@ function buildEffectTracks(forPreset) {
   const order=forPreset?$("ep-order").value:"same";
   if(order==="reverse") selected.reverse();
   const gap=order==="same" ? 0 : effectNumber("ep-gap");
-  const params=forPreset ? checkedEffect({shadow:0,...effectPresets[$("ep-preset").value]}) :
+  const phase=$("ef-use").value;
+  const transition=forPreset ? presetTransition($("ep-preset").value) : phase==="accent" ? null : effectTransition(phase);
+  const params=transition ? undefined : forPreset ? checkedEffect({shadow:0,...effectPresets[$("ep-preset").value]}) :
     checkedEffect(Object.fromEntries([...effectNumericControls.map(([key])=>[key,effectNumber("ef-"+key)]),
-      ...["shape","origin","accent","tint"].map(key=>[key,$("ef-"+key).value])]));
+      ...["shape","origin","accent","tint","accentEffect"].map(key=>[key,$("ef-"+key).value])]));
   if(forPreset && $("ep-preset").value==="cascade" && (order==="same" || !gap)) throw Error("順番に登場には、要素順または逆順と、0秒より長い間隔を指定してください");
   const click=!forPreset && $("ef-trigger").value==="click";
   const doc=previewDocument;
@@ -173,10 +211,10 @@ function buildEffectTracks(forPreset) {
     let index=2;
     while(tracks.some(track=>track.group===group)) group=label+" ("+index++ +")";
   }
-  return selected.map((selector,index)=>{
+  const first = selected.map((selector,index)=>{
     const node=doc.querySelector(selector);
     if(!node)throw Error("プレビュー内に対象が見つかりません");
-    const tr={kind:"effect",selector,start:start+index*gap,duration:len,easing:"linear",keyframes:[{},{}],params,...(group?{group}:{})};
+    const tr={kind:"effect",selector,start:start+index*gap,duration:len,easing:"linear",keyframes:[{},{}],...(transition?{transition}:{params}),...(group?{group}:{})};
     if(click) {
       tr.trigger={kind:"click",from:start,offset:0};
       const at=resolveEffectStart(tr,doc,node,extra.interaction?.events||[]);
@@ -187,6 +225,22 @@ function buildEffectTracks(forPreset) {
     if(tr.start+len>duration()+1e-6)throw Error("全ての演出が作品時間に収まるよう開始・長さ・間隔を調整してください");
     return tr;
   });
+  const exitKind=forPreset ? $("ep-exit").value : "";
+  if (!exitKind) return first;
+  const exitStart=effectNumber("ep-exit-start"), exitLen=effectNumber("ep-exit-length");
+  const exitOrder=$("ep-exit-order").value;
+  const exitGap=exitOrder==="same" ? 0 : effectNumber("ep-exit-gap");
+  const exit=checkedTransition({phase:"out",method:exitKind,direction:$("ep-exit-direction").value});
+  const bySelector=new Map(first.map(track=>[track.selector,track]));
+  let exitTargets=[...bySelector.keys()];
+  if (order==="reverse") exitTargets.reverse();
+  if (exitOrder==="reverse") exitTargets.reverse();
+  const last=exitTargets.map((selector,index)=>{
+    const base=bySelector.get(selector), at=exitStart+index*exitGap;
+    if(at<base.start+base.duration-1e-8 || at+exitLen>duration()+1e-6)throw Error("退場は登場・強調の終了後に置き、作品時間内に収めてください");
+    return {kind:"effect",selector,start:at,duration:exitLen,easing:"linear",keyframes:[{},{}],transition:exit,group};
+  });
+  return [...first,...last];
 }
 function showEffectPreview(forPreset) {
   effectPreview=buildEffectTracks(forPreset);
@@ -196,7 +250,7 @@ function showEffectPreview(forPreset) {
   // While editing, temporarily substitute the draft only in the preview.
   if (old) effectPreview=preview.map((effect,index)=>index===0?{...effect,replaces:old}:effect);
   stop();
-  const phase=first.params.shape==="enter"?.14:.31;
+  const phase=first.transition ? .5 : first.params.shape==="enter"?.14:.31;
   seek(first.start+first.duration*phase);
 }
 function applyEffectEditor(forPreset) {
@@ -204,7 +258,7 @@ function applyEffectEditor(forPreset) {
   if (!forPreset && editingEffect) {
     const index=tracks.indexOf(editingEffect);
     if(index<0 || next.length!==1 || next[0].selector!==editingEffect.selector)throw Error("編集対象のトラックを選び直してください");
-    tracks[index]={...editingEffect,...next[0],trigger:next[0].trigger,full:undefined,offset:undefined};
+    tracks[index]={...editingEffect,...next[0],trigger:next[0].trigger,transition:next[0].transition,params:next[0].params,full:undefined,offset:undefined};
   } else tracks.push(...next);
   effectPreview=[];
   editingEffect=null;
@@ -228,34 +282,61 @@ function initEffectEditor() {
   section.innerHTML=`<div class="row" role="tablist" aria-label="演出の設定"><button id="effectCustomTab" role="tab" aria-controls="effectCustomPanel">エフェクト</button><button id="effectPresetTab" role="tab" aria-controls="effectPresetPanel">プリセット</button></div>
     <small id="effectTargetSummary"></small>
     <section id="effectCustomPanel" class="effect-editor" role="tabpanel" aria-labelledby="effectCustomTab">
-      <div class="row"><label>動き<select id="ef-shape"><option value="pulse">浮き上がり</option><option value="press">押し込み＋反発</option><option value="enter">登場</option></select></label>
+      <div class="row"><label>用途<select id="ef-use"><option value="accent">強調</option><option value="in">登場</option><option value="out">退場</option></select></label>
       <label>開始条件<select id="ef-trigger"><option value="time">指定時刻</option><option value="click">HTML操作Betaのクリック</option></select></label></div>
       <div class="row"><label>開始・検索時刻（秒）<input id="ef-start" type="number" min="0" max="120" step="any" value="0"></label>
       <label>長さ（秒）<input id="ef-duration" type="number" min=".05" max="120" step="any" value=".6"></label>
       <button id="ef-now" type="button">現在位置</button></div>
+      <div id="ef-emphasis">
+      <div class="row"><label>種類<select id="ef-accentEffect">
+        <option value="none">移動・浮き上がり</option><option value="trace">枠線を描く</option><option value="ripple">クリック波紋</option>
+        <option value="spotlight">周囲を暗くする</option><option value="shine">光のライン</option><option value="flash">完了フラッシュ</option><option value="shake">短い揺れ</option>
+      </select></label><label>動き<select id="ef-shape"><option value="pulse">浮き上がり</option><option value="press">押し込み＋反発</option><option value="enter">従来の登場</option></select></label></div>
       <div class="effect-grid">${effectNumericControls.slice(0,3).map(effectControl).join("")}</div>
       <details><summary>影・輪郭・色・タイミング</summary><div class="effect-grid">${effectNumericControls.slice(3).map(effectControl).join("")}
       <label>輪郭・色の色<input id="ef-accent" type="color" value="#5698ff"></label>
       <label>色の適用先<select id="ef-tint"><option value="none">なし</option><option value="background">背景</option><option value="text">文字</option></select></label>
       <label>拡大の基準<select id="ef-origin"><option value="inherit">素材の設定</option><option value="center">中央</option><option value="top">上</option><option value="bottom">下</option><option value="left">左</option><option value="right">右</option></select></label></div></details>
+      </div>
+      <div id="ef-transition" class="effect-grid" hidden>
+        <label>出方・消え方<select id="tf-method">${transitionOptions()}</select></label>
+        <label>方向<select id="tf-direction"><option value="bottom">下</option><option value="top">上</option><option value="left">左</option><option value="right">右</option><option value="horizontal">横に開く</option><option value="vertical">縦に開く</option></select></label>
+        <label>距離（px）<input id="tf-distance" type="number" min="0" max="500" step="any"></label>
+        <label>倍率<input id="tf-zoom" type="number" min=".05" max="3" step="any"></label>
+        <label>ぼかし（px）<input id="tf-softness" type="number" min="0" max="40" step="any"></label>
+        <label>円の中心 X（0〜1）<input id="tf-centerX" type="number" min="0" max="1" step="any"></label>
+        <label>円の中心 Y（0〜1）<input id="tf-centerY" type="number" min="0" max="1" step="any"></label>
+        <label>速度変化<select id="tf-curve"><option value="smooth">両端をなめらかに</option><option value="linear">一定</option><option value="in">加速</option><option value="out">減速</option></select></label>
+      </div>
       <div class="row" id="effectEditList"></div><div class="row" id="ef-buttons"></div>
     </section>
     <section id="effectPresetPanel" class="effect-editor" role="tabpanel" aria-labelledby="effectPresetTab" hidden>
-      <label>プリセット<select id="ep-preset"><option value="fade">フェードイン</option><option value="rise">下から登場</option><option value="zoom">拡大して登場</option><option value="focus">輪郭で強調</option><option value="cascade">順番に登場</option></select></label>
+      <label>プリセット<select id="ep-preset"><option value="fade">フェードイン</option><option value="rise">下から登場</option><option value="zoom">拡大して登場</option><option value="focus">輪郭で強調</option><option value="cascade">順番に登場</option><option value="mask-wipe">ワイプで登場</option><option value="mask-circle">円形で登場</option></select></label>
       <div class="effect-grid"><label>開始（秒）<input id="ep-start" type="number" min="0" max="120" step="any" value="0"></label>
       <label>長さ（秒）<input id="ep-duration" type="number" min=".05" max="120" step="any" value=".6"></label>
       <label>順序<select id="ep-order"><option value="same">同時</option><option value="forward">要素順</option><option value="reverse">逆順</option></select></label>
       <label>間隔（秒）<input id="ep-gap" type="number" min="0" max="120" step="any" value=".08"></label></div>
+      <label>退場<select id="ep-exit">${transitionOptions(true)}</select></label>
+      <div id="ep-exit-fields" class="effect-grid" hidden>
+        <label>退場開始（秒）<input id="ep-exit-start" type="number" min="0" max="120" step="any" value="2"></label>
+        <label>退場の長さ（秒）<input id="ep-exit-length" type="number" min=".05" max="120" step="any" value=".4"></label>
+        <label>退場の順序<select id="ep-exit-order"><option value="same">同時</option><option value="forward">要素順</option><option value="reverse">逆順</option></select></label>
+        <label>退場の間隔（秒）<input id="ep-exit-gap" type="number" min="0" max="120" step="any" value=".08"></label>
+        <label>退場方向<select id="ep-exit-direction"><option value="top">上</option><option value="bottom">下</option><option value="left">左</option><option value="right">右</option></select></label>
+      </div>
       <label id="effectIncludeRootWrap"><input id="effectIncludeRoot" type="checkbox"> 外側の要素も含める</label>
       <p id="effectCandidateCount" role="status"></p><div id="effectCandidates" aria-label="適用対象"></div><div class="row" id="ep-buttons"></div>
     </section>`;
   $("effectCustomPanel").prepend(legacy);
   const css=document.createElement("style");
-  css.textContent=".effect-editor label{display:block;min-width:0}.effect-editor label>select,.effect-editor label>input:not([type=checkbox]){display:block;width:100%;margin-block:4px 8px}.effect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.effect-editor #effectCandidates{max-height:10rem;overflow:auto;overflow-wrap:anywhere;padding:4px}.effect-editor #effectCandidates label{padding:4px}.effect-editor[hidden],[id^=effect][hidden]{display:none}";
+  css.textContent=".effect-editor label{display:block;min-width:0}.effect-editor label>select,.effect-editor label>input:not([type=checkbox]){display:block;width:100%;margin-block:4px 8px}.effect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}.effect-editor #effectCandidates{max-height:10rem;overflow:auto;overflow-wrap:anywhere;padding:4px}.effect-editor #effectCandidates label{padding:4px}.effect-editor [hidden],.effect-editor[hidden],[id^=effect][hidden]{display:none}";
   document.head.append(css);
   const clearPreview=()=>{effectPreview=[];motion();};
   $("effectCustomTab").onclick=()=>openEffectTab("effect");
   $("effectPresetTab").onclick=()=>{ $("ep-start").value=Number(t.toFixed(3));openEffectTab("preset"); };
+  $("ef-use").onchange=updateEffectUse;
+  $("tf-method").onchange=updateEffectUse;
+  $("ep-exit").onchange=()=>{$("ep-exit-fields").hidden=!$("ep-exit").value;};
   $("ef-now").onclick=()=>{ $("ef-start").value=Number(t.toFixed(3)); };
   $("effectCandidates").onchange=()=>{
     rememberedPresetTargets=new Map([...$("effectCandidates").querySelectorAll("input")].map(input=>[input.dataset.selector,input.checked]));
