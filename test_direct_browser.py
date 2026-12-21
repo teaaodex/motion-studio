@@ -1,0 +1,61 @@
+"""Direct browser export regression. Requires Playwright Chromium with software WebGL."""
+import io
+import json
+import subprocess
+import tempfile
+import zipfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parent
+
+def main():
+    server=ThreadingHTTPServer(("127.0.0.1",0),partial(SimpleHTTPRequestHandler,directory=str(ROOT)))
+    Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch(args=["--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+            page=browser.new_page()
+            page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+            expect(page.locator("#cards button[title='チャット UI']")).to_be_visible()
+            page.locator("#cards button[title='チャット UI']").click()
+            expect(page.locator("#app")).to_be_visible()
+            page.locator("#record").click()
+            expect(page.locator("#directStart")).to_be_visible()
+            page.get_by_role("tab",name="PCレンダリング").click()
+            expect(page.locator("#exportPanel")).to_be_visible()
+            page.get_by_role("tab",name="この端末で書き出し").click()
+            expect(page.locator("#directStart")).to_be_visible()
+            # A tiny fixture uses real DOM capture and perspective rendering, and validates
+            # frame count and actual pixels with the standard browser image decoder.
+            results=page.evaluate("""async () => {
+              const cam={x:0,y:0,z:1,rx:0,ry:0,rz:0,p:1000};
+              const p={html:'<!doctype html><style>html,body{margin:0;background:red;width:100%;height:100%}</style>',studio:{webW:160,webH:100},bg:'#00ff00',keys:[{t:0,cam},{t:1,cam:{...cam,ry:20,z:2}}],cam,ease:'linear',tracks:[],actions:[]};
+              const o={p,w:320,h:240,fps:24,frames:[0,1/24,2/24],ss:1,interactive:false,format:'zip',bitrate:1000000};
+              const r=await runDirectExport(o,{cancelled:false},()=>{});
+              const png=await runDirectExport({...o,frames:[0],format:'png'},{cancelled:false},()=>{});
+              const bitmap=await createImageBitmap(png.blob);const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);
+              const center=Array.from(ctx.getImageData(160,120,1,1).data),corner=Array.from(ctx.getImageData(0,0,1,1).data);
+              const inter=await runDirectExport({...o,frames:[0,1/24],interactive:true,p:{...p,html:`<!doctype html><style>html,body{margin:0;background:red;height:100%}</style><button id="b" onclick="document.body.style.background=\'blue\'">click</button>`,studio:{...p.studio,interaction:{version:1,events:[{time:0,type:'click',selector:'#b'}]}}}}, {cancelled:false},()=>{});
+              let video=null;
+              try{const x=await runDirectExport({...o,format:'webm'}, {cancelled:false},()=>{});video=Array.from(new Uint8Array(await x.blob.arrayBuffer()));}catch(e){if(!/非対応/.test(e.message))throw e;}
+              return {zip:Array.from(new Uint8Array(await r.blob.arrayBuffer())),inter:Array.from(new Uint8Array(await inter.blob.arrayBuffer())),center,corner,video};
+            }""")
+            assert results["center"][:3]==[255,0,0],results["center"]
+            assert results["corner"][:3]==[0,255,0],results["corner"]
+            for key,n in [("zip",3),("inter",2)]:
+                with zipfile.ZipFile(io.BytesIO(bytes(results[key]))) as z:
+                    assert z.testzip() is None
+                    assert len(z.namelist())==n
+                    assert z.read(z.namelist()[0]).startswith(b'\x89PNG')
+            if results["video"]:
+                with tempfile.TemporaryDirectory() as tmp:
+                    name=Path(tmp)/"test.webm";name.write_bytes(bytes(results["video"]))
+                    probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-count_frames","-show_streams","-of","json",str(name)]))
+                    assert int(probe["streams"][0]["nb_read_frames"])==3
+            browser.close()
+            print("Browser direct export: PNG center/corner, ZIP frame counts, interaction and supported WebCodecs OK")
+    finally: server.shutdown()
+if __name__=="__main__":main()
