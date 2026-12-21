@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "html": "<!doctype html><style>body{margin:0;font:20px system-ui;color:#242a3a;background:#f6f7fb;display:flex;height:100vh}nav{width:220px;background:#e7eaf4;padding:25px}main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px}h1{font-size:36px}textarea{width:90%;height:75px;border:1px solid #ccd1df;border-radius:16px;padding:18px;font:18px system-ui;resize:none}button{background:#5868dc;color:white;border:0;border-radius:10px;padding:12px 25px;margin-top:15px}</style><nav>✦ Workspace<hr><p>＋ New chat</p><p>Projects</p><p>Settings</p></nav><main><h1>How can I help you?</h1><textarea id=\"message\" placeholder=\"メッセージを入力...\"></textarea><button onclick=\"document.querySelector('h1').textContent='Message sent!'\">送信 ↑</button></main>",
+  "keys": [
+    {
+      "t": 0,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 0.2,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    },
+    {
+      "t": 0.555,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 1.08,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    },
+    {
+      "t": 1.3626666666666643,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 1.08,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    },
+    {
+      "t": 1.7566666666666642,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 2.56,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    },
+    {
+      "t": 2.0971488912354803,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 2.56,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    },
+    {
+      "t": 4,
+      "cam": {
+        "x": 0,
+        "y": 0,
+        "z": 1,
+        "rx": 0,
+        "ry": 0,
+        "rz": 0,
+        "p": 1000
+      }
+    }
+  ],
+  "duration": 4,
+  "cam": {
+    "x": 22.555205047318612,
+    "y": -25.630914826498422,
+    "z": 1,
+    "rx": 0,
+    "ry": 0,
+    "rz": 0,
+    "p": 1000
+  },
+  "bg": "rgb(52, 62, 96)",
+  "ease": "smooth",
+  "tracks": [],
+  "actions": [
+    {
+      "selector": "#message",
+      "type": "type",
+      "text": "今日のニュース見た？\n",
+      "start": 1.77942539388323,
+      "duration": 1
+    }
+  ],
+  "output": {
+    "width": 3840,
+    "height": 2160,
+    "fps": 60,
+    "ss": 2,
+    "format": "png"
+  },
+  "studio": {
+    "name": "新しいプロジェクト",
+    "webW": 960,
+    "webH": 540,
+    "bright": 100,
+    "sat": 100,
+    "initial": {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "rx": 0,
+      "ry": 0,
+      "rz": 0,
+      "p": 1000
+    },
+    "finish": "brightness(100%) saturate(100%)"
+  }
+}

@@ -11,6 +11,7 @@ function data(source, id) {
 }
 const bundled = data(html, 'studio-bundled-files');
 assert.equal(Object.keys(bundled.projects).length, 3);
+assert.deepEqual(bundled.projects['チャットUI演出'], JSON.parse(fs.readFileSync('default-sample.json', 'utf8')));
 assert.match(bundled.demo, /<dialog/);
 assert.match(bundled.icon192, /^data:image\/png;base64,/);
 assert.match(bundled.files['AI_FORMAT.md'], /JSON/);

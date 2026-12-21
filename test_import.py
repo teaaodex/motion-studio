@@ -31,6 +31,18 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
             expect(page.locator("#cards button[title='チャット UI']")).to_be_visible()
 
+            # The bundled default is a full project, including camera and typing.
+            page.locator("#cards button[title='チャット UI']").click()
+            expect(page.frame_locator("#frame").locator("#message")).to_be_attached()
+            assert page.evaluate("projectData().keys.length === 6 && projectData().actions.length === 1 && projectData().duration === 4")
+            page.locator("#backToHub").click()
+            page.locator("#newItem").click()
+            page.locator("#pname").fill("サンプルから作成")
+            page.locator("#sheetFoot").get_by_text("作成", exact=True).click()
+            expect(page.frame_locator("#frame").locator("#message")).to_be_attached()
+            assert page.evaluate("projectData().keys.length === 6 && projectData().actions.length === 1 && projectData().duration === 4")
+            page.locator("#backToHub").click()
+
             # Home picker, source decoding, preview and persisted project.
             source = '<!doctype html><meta charset="Shift_JIS"><h1 id="heading">日本語の素材</h1>'
             choose(page, "#importer", fixture("japanese.html", source, "shift_jis"))
@@ -66,6 +78,7 @@ def main():
             page.locator("#startFile").set_input_files(fixture("fragment.html", '<h1 id="fragment">Fragment</h1>'))
             page.locator("#sheetFoot").get_by_text("作成", exact=True).click()
             expect(page.frame_locator("#frame").locator("#fragment")).to_have_text("Fragment")
+            assert page.evaluate("projectData().keys.length === 0 && projectData().actions.length === 0")
 
             # A relative JSON fetch works without a sibling file or an external request.
             material = """<!doctype html><h1 id="mount"></h1><script>

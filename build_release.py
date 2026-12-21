@@ -10,10 +10,10 @@ from pathlib import Path
 
 FILES = ['index.html', 'interaction.js', 'render.py', 'README.txt', 'README.md', 'AI_FORMAT.md',
          'requirements.txt', 'manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png',
-         'sample.json', 'sample-v3.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
+         'sample.json', 'sample-v3.json', 'default-sample.json', 'portrait-v3.json', 'html2canvas-LICENSE.txt', '.nojekyll',
          'build_release.py', 'test_render.py', 'test_import.py', 'test_import.cjs',
          'test_interactive_render.py', 'test_standalone.cjs', 'interactive-demo.html', 'direct-export.js', 'direct-ui.js', 'test_direct.cjs', 'test_direct_browser.py', 'DIRECT_EXPORT_PLAN.md', 'export-job.js', 'test_export_job.cjs', 'effects.js', 'effects-ui.js', 'test_effects.cjs']
-VERSION = '1.3.4-beta.1'
+VERSION = '1.3.4-beta.2'
 APP_TITLE = f'HTML Motion Studio v{VERSION}'
 
 
@@ -85,7 +85,7 @@ def standalone(root):
     files = {
         'projects': {
             name: json.loads((root / filename).read_text(encoding='utf-8'))
-            for name, filename in [('基本カメラ', 'sample.json'), ('チャットUI演出', 'sample-v3.json'),
+            for name, filename in [('基本カメラ', 'sample.json'), ('チャットUI演出', 'default-sample.json'),
                                    ('縦長PV', 'portrait-v3.json')]
         },
         'demo': (root / 'interactive-demo.html').read_text(encoding='utf-8'),
