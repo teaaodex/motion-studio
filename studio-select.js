@@ -1,5 +1,5 @@
 // Keep the original select as the source of form values and change events.
-let openSelect = null, closingSelectMenu = null, selectHistoryPending = null, selectSequence = 0;
+let openSelect = null, selectHistoryPending = null, selectSequence = 0;
 const enhancedSelects = new WeakMap();
 
 function closeStudioSelect({back=false, focus=true, after}={}) {
@@ -15,13 +15,8 @@ function closeStudioSelect({back=false, focus=true, after}={}) {
   active.abort.abort();
   active.menu.inert = true;
   if (motionAllowed() && !back) {
-    closingSelectMenu?.remove();
-    closingSelectMenu=active.menu;
     active.menu.classList.add("select-closing");
-    setTimeout(()=>{
-      active.menu.remove();
-      if(closingSelectMenu===active.menu) closingSelectMenu=null;
-    },105);
+    setTimeout(()=>active.menu.remove(),105);
   } else active.menu.remove();
   if (focus && active.button.isConnected && !active.button.disabled) active.button.focus({preventScroll:true});
   if (!back && history.state?.studioSelect === active.id) {
@@ -119,8 +114,6 @@ function enhanceStudioSelect(select) {
 
   function open(key) {
     if (button.disabled || select.matches(":disabled") || selectHistoryPending || openSelect) return;
-    closingSelectMenu?.remove();
-    closingSelectMenu=null;
     const menu=document.createElement("div");
     menu.className="studio-select-menu";
     menu.setAttribute("popover","manual");

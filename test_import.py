@@ -178,6 +178,7 @@ def main():
             mobile_menu=mobile.locator(".studio-select-menu:popover-open:not(.select-closing)")
             mobile_option=mobile_menu.get_by_role("option",name="ライト")
             expect(mobile_option).to_be_visible()
+            mobile_menu.evaluate("el=>Promise.allSettled(el.getAnimations().map(animation=>animation.finished))")
             assert mobile_option.bounding_box()["height"] >= 44
             mobile_option.tap()
             expect(mobile_theme).to_have_text("ライト")
