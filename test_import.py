@@ -106,6 +106,51 @@ def main():
             page.emulate_media(reduced_motion="no-preference")
             page.evaluate("prefs.motionMode='on'; applyPrefs()")
 
+            # Custom select selection, live synchronization and nested dismissal.
+            page.locator("#soft").click()
+            theme = page.locator(".studio-select").filter(has=page.locator("#uiTheme")).get_by_role("combobox")
+            expect(theme).to_have_attribute("aria-expanded","false")
+            page.evaluate("document.getElementById('uiTheme').value='dark'")
+            expect(theme).to_have_text("ダーク")
+            theme.focus()
+            theme.press("ArrowDown")
+            menu=page.locator(".studio-select-menu:popover-open")
+            expect(menu.get_by_role("option",name="ダーク")).to_have_attribute("aria-selected","true")
+            theme.press("ArrowDown")
+            theme.press("Enter")
+            expect(theme).to_have_text("ライト")
+            assert page.locator("#uiTheme").input_value()=="light"
+            page.wait_for_function("!selectHistoryPending")
+            theme.click()
+            expect(menu).to_be_visible()
+            click_backdrop(page)
+            expect(theme).to_have_attribute("aria-expanded","false")
+            expect(sheet).to_be_visible()
+            expect(theme).to_be_focused()
+            page.wait_for_function("!selectHistoryPending")
+            theme.click()
+            page.evaluate("history.back()")
+            expect(theme).to_have_attribute("aria-expanded","false")
+            expect(sheet).to_be_visible()
+            page.evaluate("""() => {
+              const select=document.getElementById("uiTheme");
+              for(let i=0;i<9;i++)select.add(new Option("追加 "+i,"extra"+i));
+              select.options[select.options.length-1].disabled=true;
+            }""")
+            theme.click()
+            search=menu.locator("input")
+            expect(search).to_be_visible()
+            search.fill("追加 8")
+            expect(menu.get_by_role("option")).to_have_count(1)
+            expect(menu.get_by_role("option")).to_have_attribute("aria-disabled","true")
+            search.press("Escape")
+            expect(theme).to_have_attribute("aria-expanded","false")
+            page.wait_for_function("!selectHistoryPending")
+            assert page.locator("#uiTheme").input_value()=="light"
+            page.evaluate("dirty=false")
+            page.locator("#dismiss").click()
+            expect(sheet).not_to_be_visible()
+
             # Dirty settings still go through the ordinary confirmation flow.
             page.locator("#soft").click()
             page.locator("#uiEdge").fill("30")
