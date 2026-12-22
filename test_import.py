@@ -41,6 +41,16 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
             expect(page.locator("#cards button[title='チャット UI']")).to_be_visible()
 
+            page.evaluate("""() => {
+                window.sheetCloseEvents=[];
+                sheet.addEventListener("animationstart", event => {
+                    if(event.target===sheet && event.animationName==="studio-sheet-close")
+                        window.sheetCloseEvents.push(["start",sheet.open,sheet.inert]);
+                });
+                sheet.addEventListener("close", () => window.sheetCloseEvents.push(["close",sheet.open,sheet.inert]));
+                prefs.motionMode="on";
+                applyPrefs();
+            }""")
             sheet = page.locator("#sheet")
             page.locator("#soft").click()
             expect(page.locator("#sheetTitle")).to_have_text("ソフト設定")
@@ -57,6 +67,45 @@ def main():
             expect(sheet).not_to_be_visible()
             expect(page.locator("#soft")).to_be_focused()
 
+            page.wait_for_function("sheetCloseEvents.some(event=>event[0]==='close')")
+            assert page.evaluate("sheetCloseEvents") == [["start",True,True],["close",False,False]]
+
+            # The standard close button takes the same path, and duplicate requests are ignored.
+            page.locator("#soft").click()
+            assert page.evaluate("""() => {
+                window.sheetCloseEvents=[];
+                document.getElementById('dismiss').click();
+                dismiss();
+                return sheet.open && sheet.inert && sheet.classList.contains('sheet-closing');
+            }""")
+            expect(sheet).not_to_be_visible()
+            page.wait_for_function("sheetCloseEvents.some(event=>event[0]==='close')")
+            assert page.evaluate("sheetCloseEvents") == [["start",True,True],["close",False,False]]
+
+            # Replacing a closing sheet cancels its pending close and restores interaction.
+            page.locator("#soft").click()
+            page.evaluate("""() => {
+                dismiss();
+                dialog('切替テスト','<p>新しい画面</p>');
+            }""")
+            expect(page.locator("#sheetTitle")).to_have_text("切替テスト")
+            page.wait_for_function("new Promise(resolve=>setTimeout(()=>resolve(sheet.open && !sheet.inert),240))")
+            page.locator("#dismiss").click()
+            expect(sheet).not_to_be_visible()
+
+            # Reduced motion in auto mode and explicit off close synchronously.
+            page.emulate_media(reduced_motion="reduce")
+            for mode in ["auto", "off"]:
+                page.locator("#soft").click()
+                assert page.evaluate("""mode => {
+                    prefs.motionMode=mode;
+                    applyPrefs();
+                    dismiss();
+                    return !sheet.open && !sheet.classList.contains('sheet-closing') && !sheet.inert;
+                }""", mode)
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("prefs.motionMode='on'; applyPrefs()")
+
             # Dirty settings still go through the ordinary confirmation flow.
             page.locator("#soft").click()
             page.locator("#uiEdge").fill("30")
@@ -67,7 +116,7 @@ def main():
             }""")
             click_backdrop(page)
             expect(sheet).to_be_visible()
-            assert page.evaluate("window.testConfirmCount") == 2
+            assert page.evaluate("window.testConfirmCount === 2 && !sheet.classList.contains('sheet-closing')")
             page.evaluate("window.confirm=()=>++window.testConfirmCount===4")
             click_backdrop(page)
             expect(sheet).not_to_be_visible()
@@ -97,6 +146,7 @@ def main():
             page.evaluate("directJob={note:()=>{}}")
             click_backdrop(page)
             expect(sheet).to_be_visible()
+            assert page.evaluate("!sheet.classList.contains('sheet-closing')")
             page.evaluate("directJob=null")
             click_backdrop(page)
             expect(sheet).not_to_be_visible()
