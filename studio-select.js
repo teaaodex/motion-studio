@@ -1,5 +1,5 @@
 // Keep the original select as the source of form values and change events.
-let openSelect = null, selectHistoryPending = null, selectSequence = 0;
+let openSelect = null, closingSelectMenu = null, selectHistoryPending = null, selectSequence = 0;
 const enhancedSelects = new WeakMap();
 
 function closeStudioSelect({back=false, focus=true, after}={}) {
@@ -14,9 +14,25 @@ function closeStudioSelect({back=false, focus=true, after}={}) {
   active.button.removeAttribute("aria-controls");
   active.abort.abort();
   active.menu.inert = true;
-  if (motionAllowed() && !back) {
-    active.menu.classList.add("select-closing");
-    setTimeout(()=>active.menu.remove(),105);
+  if (motionAllowed()) {
+    closingSelectMenu?.remove();
+    const menu = active.menu;
+    closingSelectMenu = menu;
+    menu.classList.add("select-closing");
+    const exit = menu.getAnimations?.().find(animation => animation.animationName === "studio-select-exit");
+    const endTime = exit?.effect?.getComputedTiming().endTime;
+    if (exit && Number.isFinite(endTime) && endTime > 0) {
+      const finish = () => {
+        clearTimeout(fallback);
+        menu.remove();
+        if (closingSelectMenu === menu) closingSelectMenu = null;
+      };
+      const fallback = setTimeout(finish,endTime+50);
+      exit.finished.then(finish,finish);
+    } else {
+      menu.remove();
+      closingSelectMenu = null;
+    }
   } else active.menu.remove();
   if (focus && active.button.isConnected && !active.button.disabled) active.button.focus({preventScroll:true});
   if (!back && history.state?.studioSelect === active.id) {
@@ -114,6 +130,8 @@ function enhanceStudioSelect(select) {
 
   function open(key) {
     if (button.disabled || select.matches(":disabled") || selectHistoryPending || openSelect) return;
+    closingSelectMenu?.remove();
+    closingSelectMenu=null;
     const menu=document.createElement("div");
     menu.className="studio-select-menu";
     menu.setAttribute("popover","manual");

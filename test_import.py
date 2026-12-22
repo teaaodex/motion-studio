@@ -151,6 +151,42 @@ def main():
             page.locator("#dismiss").click()
             expect(sheet).not_to_be_visible()
 
+            # Select menus use the same speed and reduced-motion setting as the editor.
+            page.locator("#soft").click()
+            for speed in [0.5, 2]:
+                timing = page.evaluate("""async speed => {
+                  prefs.speed=speed;
+                  applyUI();
+                  const button=document.querySelector('#uiTheme').closest('.studio-select').querySelector('button');
+                  button.click();
+                  const menu=openSelect.menu;
+                  const duration=()=>Number.parseFloat(getComputedStyle(menu).animationDuration)*1000;
+                  const enter=duration();
+                  closeStudioSelect();
+                  const exit=duration();
+                  return {enter,exit};
+                }""",speed)
+                assert abs(timing["enter"]-140/speed)<1, timing
+                assert abs(timing["exit"]-95/speed)<1, timing
+                page.wait_for_function("!selectHistoryPending && !closingSelectMenu")
+            page.emulate_media(reduced_motion="reduce")
+            for mode in ["auto","off"]:
+                assert page.evaluate("""mode => {
+                  prefs.motionMode=mode;
+                  applyUI();
+                  document.querySelector('#uiTheme').closest('.studio-select').querySelector('button').click();
+                  const menu=openSelect.menu;
+                  const noOpeningAnimation=getComputedStyle(menu).animationName==='none';
+                  closeStudioSelect();
+                  return noOpeningAnimation && !menu.isConnected;
+                }""",mode)
+                page.wait_for_function("!selectHistoryPending")
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("prefs.motionMode='on'; prefs.speed=1; applyUI()")
+            expect(page.locator("#sheetTitle")).to_have_text("ソフト設定")
+            page.locator("#dismiss").click()
+            expect(sheet).not_to_be_visible()
+
             # Dirty settings still go through the ordinary confirmation flow.
             page.locator("#soft").click()
             page.locator("#uiEdge").fill("30")
