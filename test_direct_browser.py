@@ -68,6 +68,8 @@ def main():
             expect(page.locator("#sheet")).not_to_be_visible()
             expect(frame.locator("#entry")).to_have_value("Timeline input")
             page.locator("#undo").click()
+            state=page.evaluate("({current:extra.interaction.events, undo:hi, history:historyData.map(s=>JSON.parse(s).studio?.interaction?.events?.length)})")
+            assert len(state["current"]) == 2, state
             page.evaluate("seek(1.1)")
             expect(frame.locator("#entry")).to_have_value("Recorded value")
             page.evaluate("""() => {

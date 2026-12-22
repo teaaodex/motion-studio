@@ -319,6 +319,8 @@ function updateInteractionTrack(events, at=t, keepEmpty=false) {
   const track={version:1,events:[...events].sort((a,b)=>a.time-b.time)};
   validateInteraction(track,duration());
   stop();
+  clearTimeout(saveTimer);
+  saveTimer=null;
   if (track.events.length || keepEmpty) {
     extra.interaction=track;
     resetInteractionPreview();
@@ -326,9 +328,9 @@ function updateInteractionTrack(events, at=t, keepEmpty=false) {
     delete extra.interaction;
     setHTML(html);
   }
+  seek(at);
   checkpoint();
   timeline();
-  seek(at);
 }
 
 function editInteractionMarker(operation=null, at=t) {
