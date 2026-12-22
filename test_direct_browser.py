@@ -48,6 +48,28 @@ def main():
             page.evaluate("seek(.05)")
             expect(frame.locator("#popup")).not_to_have_attribute("open","")
             assert page.evaluate("projectData().html.includes('setTimeout')")
+            page.evaluate("timeline()")
+            click_marker = page.locator(".interaction-marker[data-operation-type='click']")
+            expect(click_marker).to_be_visible()
+            click_marker.click()
+            page.locator("#opTime").fill("0.8")
+            page.locator("#sheetFoot").get_by_text("適用",exact=True).click()
+            expect(page.locator("#sheet")).not_to_be_visible()
+            assert page.evaluate("projectData().studio.interaction.events.find(e=>e.type==='click').time") == .8
+            page.evaluate("seek(.6)")
+            expect(frame.locator("#popup")).not_to_have_attribute("open","")
+            page.evaluate("seek(1.1)")
+            expect(frame.locator("#popup")).to_have_attribute("open","")
+            page.get_by_role("button",name="現在位置に追加",exact=True).click()
+            page.locator("#opType").select_option("input")
+            page.locator("#opTarget").fill("#entry")
+            page.locator("#opText").fill("Timeline input")
+            page.locator("#sheetFoot").get_by_text("タイムラインに追加",exact=True).click()
+            expect(page.locator("#sheet")).not_to_be_visible()
+            expect(frame.locator("#entry")).to_have_value("Timeline input")
+            page.locator("#undo").click()
+            page.evaluate("seek(1.1)")
+            expect(frame.locator("#entry")).to_have_value("Recorded value")
             page.evaluate("""() => {
               delete extra.interaction; actions=[]; tracks=[];
               setHTML('<section id="group"><button id="alpha" style="transform:rotate(10deg)">A</button><button id="beta">B</button></section>');

@@ -307,16 +307,188 @@ function requestInteractionPreview(time) {
   })();
 }
 
+const interactionLabels = {
+  click:"クリック", input:"入力", scroll:"スクロール", focusin:"フォーカス",
+  pointerover:"ポインターが乗る", pointerdown:"ポインターを押す",
+  pointermove:"ポインター移動", pointerup:"ポインターを離す",
+};
+let showPointerOperations = false;
+
+// All views share this track, including project JSON, undo, preview and export.
+function updateInteractionTrack(events, at=t, keepEmpty=false) {
+  const track={version:1,events:[...events].sort((a,b)=>a.time-b.time)};
+  validateInteraction(track,duration());
+  stop();
+  if (track.events.length || keepEmpty) {
+    extra.interaction=track;
+    resetInteractionPreview();
+  } else {
+    delete extra.interaction;
+    setHTML(html);
+  }
+  checkpoint();
+  timeline();
+  seek(at);
+}
+
+function editInteractionMarker(operation=null, at=t) {
+  const events=extra.interaction?.events || [];
+  const existing=operation !== null;
+  if(existing && !events.includes(operation)) return;
+  const type=operation?.type || "click";
+  const time=operation?.time ?? at;
+  const selector=operation?.selector || selectedSelector || "";
+  dialog(existing ? "HTML操作を編集" : "HTML操作を追加",
+    (existing?'<p>'+esc(interactionLabels[type])+'</p>':select("opType","操作",{click:"クリック",input:"入力",scroll:"スクロール",focusin:"フォーカス"},type))+
+    field("opTime","時刻（秒）",time,"number",'min="0" step="any" max="'+duration()+'"')+
+    field("opTarget","対象のCSSセレクター",selector)+
+    '<div id="opInput">'+field("opText","入力する値",operation?.value ?? "")+check("opChecked","チェックを入れる",!!operation?.checked)+'</div>'+
+    '<div id="opScroll">'+field("opX","横スクロール（px）",operation?.x ?? 0,"number",'step="any"')+
+    field("opY","縦スクロール（px）",operation?.y ?? 0,"number",'step="any"')+'</div>',
+    existing?"適用":"タイムラインに追加",()=>{
+      const nextType=existing?type:val("opType");
+      const next={...operation,type:nextType,selector:val("opTarget").trim(),time:num("opTime",0,duration())};
+      if(nextType==="input"){
+        if(frame.contentDocument?.querySelector(next.selector)?.matches('input[type="password"],input[type="file"]'))
+          throw Error("パスワード欄とファイル欄は記録できません");
+        next.value=$("opText").value;
+        next.checked=$("opChecked").checked;
+      } else if(nextType==="scroll") {
+        next.x=num("opX",-1000000,1000000);
+        next.y=num("opY",-1000000,1000000);
+      }
+      const updated=existing?events.map(event=>event===operation?next:event):[...events,next];
+      updateInteractionTrack(updated,next.time);
+    });
+  function showFields() {
+    const current=existing?type:val("opType");
+    $("opInput").hidden=current!=="input";
+    $("opScroll").hidden=current!=="scroll";
+  }
+  if(!existing)$("opType").onchange=showFields;
+  showFields();
+  if(existing)foot.prepend(btn("削除",()=>{
+    updateInteractionTrack(events.filter(event=>event!==operation),time);
+    hideSheet();
+  },"danger"));
+}
+
+function drawInteractionLane(inner) {
+  if(!active) return;
+  const events=extra.interaction?.events || [];
+  const heading=document.createElement("div");
+  heading.className="lane-group extra interaction-tools";
+  heading.append(document.createTextNode("HTML操作 · Beta"),
+    btn("現在位置に追加",()=>editInteractionMarker(),"mini"),
+    btn("操作を記録",interactionDialog,"mini"));
+  const auxiliary=events.some(event=>event.type.startsWith("pointer")||event.type==="focusin");
+  if(auxiliary) {
+    const toggle=btn(showPointerOperations?"主要操作のみ":"補助イベントも表示",()=>{
+      showPointerOperations=!showPointerOperations;
+      timeline();
+      inner.querySelector(".interaction-tools button:last-child")?.focus();
+    },"mini");
+    toggle.setAttribute("aria-pressed",String(showPointerOperations));
+    heading.append(toggle);
+  }
+  const label=document.createElement("div");
+  label.className="lane-name extra";
+  label.textContent="操作";
+  const lane=document.createElement("div");
+  lane.className="lane extra interaction-lane";
+  lane.setAttribute("aria-label","HTML操作タイムライン");
+  const cursor=document.createElement("div");
+  cursor.className="lane-cursor";
+  cursor.style.left=t/duration()*100+"%";
+  lane.append(cursor);
+  inner.append(heading,label,lane);
+  lane.addEventListener("click",event=>{
+    if (event.target.closest("button")) return;
+    const rect=lane.getBoundingClientRect();
+    if(!rect.width)return;
+    stop();
+    seek((event.clientX-rect.left)/rect.width*duration());
+  });
+
+  const shown=showPointerOperations?events:events.filter(event=>["click","input","scroll"].includes(event.type));
+  if(!shown.length) {
+    const empty=document.createElement("small");
+    empty.className="interaction-empty";
+    empty.textContent=events.length?"補助イベントのみ":"操作がありません";
+    lane.append(empty);
+    return;
+  }
+  const spacing=duration()*28/Math.max(140,lane.clientWidth);
+  const groups=[];
+  for(const operation of shown) {
+    const last=groups.at(-1);
+    if(last && operation.time-last[0].time<spacing) last.push(operation);
+    else groups.push([operation]);
+  }
+  function place(marker,time) {
+    marker.style.left="clamp(12px, "+time/duration()*100+"%, calc(100% - 12px))";
+  }
+  for(const group of groups) {
+    const operation=group[0];
+    const title=operation.time.toFixed(3)+"秒 · "+(group.length===1?interactionLabels[operation.type]:group.length+"件");
+    const marker=btn(group.length===1?({click:"押",input:"入",scroll:"移"})[operation.type]||"◆":String(group.length),()=>{
+      if(skipClick)return;
+      stop();
+      seek(operation.time);
+      if(group.length===1)editInteractionMarker(operation);
+      else {
+        dialog("近接するHTML操作",'<div class="row" id="opGroup"></div>');
+        for(const event of group) $("opGroup").append(btn(event.time.toFixed(3)+"秒 · "+interactionLabels[event.type]+" · "+event.selector,()=>{
+          seek(event.time);
+          editInteractionMarker(event);
+        }));
+      }
+    },"interaction-marker");
+    let drag=null,skipClick=false;
+    marker.title=title;
+    marker.setAttribute("aria-label",title);
+    marker.dataset.operationType=operation.type;
+    place(marker,operation.time);
+    lane.append(marker);
+    if(group.length!==1)continue;
+    marker.addEventListener("pointerdown",event=>{
+      if(event.button!==0 || !event.isPrimary)return;
+      drag={id:event.pointerId,x:event.clientX,moved:false,time:operation.time};
+      marker.setPointerCapture(event.pointerId);
+    });
+    marker.addEventListener("pointermove",event=>{
+      if(!drag || drag.id!==event.pointerId)return;
+      const dx=event.clientX-drag.x;
+      if(!drag.moved && Math.abs(dx)<5)return;
+      drag.moved=true;
+      const at=operation.time+dx/Math.max(1,lane.clientWidth)*duration();
+      drag.time=Math.max(0,Math.min(duration(),Math.round(at*1000)/1000));
+      place(marker,drag.time);
+      marker.title=drag.time.toFixed(3)+"秒 · "+interactionLabels[operation.type];
+    });
+    marker.addEventListener("pointercancel",()=>{
+      drag=null;
+      place(marker,operation.time);
+      marker.title=title;
+    });
+    marker.addEventListener("pointerup",event=>{
+      if(!drag || event.pointerId!==drag.id)return;
+      const {moved,time}=drag;
+      drag=null;
+      if(!moved)return;
+      skipClick=true;
+      updateInteractionTrack(events.map(item=>item===operation?{...item,time}:item),time);
+    });
+  }
+}
+
 function interactionDialog(){
   const draft=copy(extra.interaction||{version:1,events:[]});
   let recording=false,start=0,timers=[],awaiting=false,ready=false,replay=false,readyTimer,runtimeError="";
   dialog("HTML操作 · Beta",'<div class="row"><button id="irStart">先頭から記録</button><button id="irStop">停止</button><button id="irPlay">操作を再生</button><button id="irState">表示状態を別作品に保存</button></div><p id="irStatus" role="status"></p><div id="irLane" aria-label="HTML操作トラック" style="display:flex;gap:4px;overflow:auto"></div><div id="irViewport" style="overflow:auto;max-height:50vh"></div><label>操作タイムライン（秒・JSON）<textarea id="irEvents" class="json-area"></textarea></label>',"作品に適用",async()=>{
     if(recording)stop();const next={version:1,events:JSON.parse($("irEvents").value)};validateInteraction(next,duration());
     await snapshot("HTML操作の変更前");
-    extra.interaction=next;
-    resetInteractionPreview();
-    checkpoint();
-    requestInteractionPreview(t);
+    updateInteractionTrack(next.events,t,true);
   });
   const host=$("irViewport"), box=document.createElement("iframe"), field=$("irEvents"),status=$("irStatus");
   box.title="HTML操作プレビュー";box.setAttribute("sandbox","allow-scripts");box.referrerPolicy="no-referrer";
