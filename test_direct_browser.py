@@ -32,7 +32,7 @@ def main():
             page.locator("#dismiss").click()
             page.evaluate("""() => {
               setHTML(`<button id="trigger" onclick="setTimeout(()=>document.querySelector('dialog').showModal(), 180)">Open</button><dialog id="popup"><input id="entry"></dialog>`);
-              actions=[{selector:'#entry',start:0,duration:3,text:'Track value'}];
+              actions=[{type:'type',selector:'#entry',start:0,duration:3,text:'Track value'}];
               extra.interaction={version:1,events:[
                 {time:.1,type:'click',selector:'#trigger'},
                 {time:.35,type:'input',selector:'#entry',value:'Recorded value'}
@@ -68,8 +68,7 @@ def main():
             expect(page.locator("#sheet")).not_to_be_visible()
             expect(frame.locator("#entry")).to_have_value("Timeline input")
             page.locator("#undo").click()
-            state=page.evaluate("({current:extra.interaction.events, undo:hi, history:historyData.map(s=>JSON.parse(s).studio?.interaction?.events?.length)})")
-            assert len(state["current"]) == 2, state
+            assert page.evaluate("extra.interaction.events.length") == 2
             page.evaluate("seek(1.1)")
             expect(frame.locator("#entry")).to_have_value("Recorded value")
             page.evaluate("""() => {
